@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import { getDb } from "@/lib/db";
 import { today } from "@/lib/dates";
 import { AUTH_COOKIE, checkPassword, requireAuth, sessionToken } from "@/lib/auth";
-import { correctGerman, CorrectionError, hasApiKey } from "@/lib/claude";
+import { correctGerman, CorrectionError, hasApiKey } from "@/lib/ai";
 import { getSettings } from "@/lib/queries";
 import { DEFAULT_SETTINGS, STUDY_CATEGORIES } from "@/lib/seed";
 
@@ -171,7 +171,7 @@ export async function submitWriting(_prev: CorrectState, form: FormData): Promis
   const topic = str(form, "topic");
   if (text.length < 3) return { error: "Schreib etwas! (Write something first.)" };
   if (text.length > 4000) return { error: "Text is too long (max 4,000 characters)." };
-  if (!hasApiKey()) return { error: "No API key set. Add ANTHROPIC_API_KEY to your .env file and restart the app." };
+  if (!hasApiKey()) return { error: "No API key set. Add OPENROUTER_API_KEY to your .env file and restart the app." };
 
   const settings = getSettings();
   try {

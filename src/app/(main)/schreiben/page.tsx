@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requirePage } from "@/lib/auth";
-import { hasApiKey } from "@/lib/claude";
+import { hasApiKey } from "@/lib/ai";
 import { getSettings, getWriting, getWritings, mistakeStats, mistakesFor, vocabCount } from "@/lib/queries";
 import WritingForm from "@/components/WritingForm";
 
@@ -37,14 +37,14 @@ export default async function WritingPage({ searchParams }: { searchParams: Prom
       <div className="page-head">
         <h1>Schreiben</h1>
         <p>
-          Write 5–10 sentences every day. Claude corrects them, explains your mistakes in{" "}
+          Write 5–10 sentences every day. The AI corrects them, explains your mistakes in{" "}
           {settings.explanation_language || "English"} and tracks which errors you make most.
         </p>
       </div>
 
       {!hasApiKey() && (
         <div className="error-box" style={{ marginBottom: 16 }}>
-          No API key configured. Add <code>ANTHROPIC_API_KEY</code> to your <code>.env</code> file and restart the app to
+          No API key configured. Add <code>OPENROUTER_API_KEY</code> to your <code>.env</code> file and restart the app to
           enable corrections.
         </div>
       )}

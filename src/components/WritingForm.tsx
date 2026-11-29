@@ -50,7 +50,7 @@ export default function WritingForm({ suggestedTopic, topics }: { suggestedTopic
       <div className="row between">
         <span className="small muted">{words} Wörter</span>
         <button className="primary" disabled={pending || words === 0}>
-          {pending ? "Claude korrigiert …" : "Korrigieren lassen"}
+          {pending ? "Wird korrigiert …" : "Korrigieren lassen"}
         </button>
       </div>
     </form>

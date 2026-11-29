@@ -1,5 +1,5 @@
 import { requirePage } from "@/lib/auth";
-import { hasApiKey } from "@/lib/claude";
+import { hasApiKey, providerLabel } from "@/lib/ai";
 import { getSettings } from "@/lib/queries";
 import { saveSettings } from "@/app/actions";
 
@@ -75,8 +75,9 @@ export default async function SettingsPage() {
             </label>
           </div>
           <p className="small muted mt">
-            API key: {hasApiKey() ? <span className="badge ok">configured</span> : <span className="badge bad">missing</span>}{" "}
-            — set <code>ANTHROPIC_API_KEY</code> in <code>.env</code>.
+            AI provider:{" "}
+            {hasApiKey() ? <span className="badge ok">{providerLabel()}</span> : <span className="badge bad">no API key</span>} — set{" "}
+            <code>OPENROUTER_API_KEY</code> (and optionally <code>OPENROUTER_MODEL</code>) in <code>.env</code>.
           </p>
         </div>
 
