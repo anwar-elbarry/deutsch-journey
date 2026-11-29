@@ -10,7 +10,7 @@ A personal web app to plan and track my path from German A1 to an Ausbildung in 
 - **Timer:** Pomodoro (25/5) or stopwatch by category (Nicos Weg, grammar, Anki, writing, listening, speaking, maths, IT…), plus manual entries.
 - **Aufgaben (tasks):** the full plan (7 phases, 44 tasks and checkpoints from Dec 2026 to Aug 2028), with your own tasks on top.
 - **Schreiben (writing):** write a short German text, get it corrected by an AI model (Claude via OpenRouter by default) with explanations, a CEFR estimate and a more natural version. Mistakes are tracked by type (articles, cases, word order…) and new words are collected into an Anki-ready CSV.
-- **Einstellungen (settings):** exam dates, daily goal, Nicos Weg target, level and explanation language.
+- **Einstellungen (settings):** exam dates, daily goal, Nicos Weg target, level and explanation language. The OpenRouter API key and the AI model are also set here: the key is checked with OpenRouter before it's saved, and the model is picked from OpenRouter's live list with prices.
 
 The interface is in simple German (with English hints) for daily immersion.
 
@@ -24,27 +24,33 @@ Requires **Node.js 22.13+**.
 
 ```bash
 npm install
-cp .env.example .env   # add your OPENROUTER_API_KEY for the writing correction
+cp .env.example .env
 npm run dev
 ```
 
-Open http://localhost:3000. The database is created automatically in `data/app.db` and seeded with the plan.
+Open http://localhost:3000. The database is created automatically in `data/app.db` and seeded with the plan. For the writing correction, add your OpenRouter key under **Einstellungen → KI** (or set `OPENROUTER_API_KEY` in `.env`).
 
 ## Deploy on a VPS (Docker)
 
 ```bash
-cp .env.example .env   # set OPENROUTER_API_KEY and APP_PASSWORD
+cp .env.example .env   # set APP_PASSWORD
 docker compose up -d --build
 ```
 
-The app listens on port 3000; put it behind a reverse proxy (Caddy / Nginx) with HTTPS. Data is stored in `./data` on the host. **Set `APP_PASSWORD`** when the app is reachable from the internet: it enables the login screen.
+The app listens on port 3000; put it behind a reverse proxy (Caddy / Nginx) with HTTPS. Data is stored in `./data` on the host. **Set `APP_PASSWORD`** when the app is reachable from the internet: it enables the login screen, which also protects the API key saved in the settings.
+
+## API key storage
+
+A key saved in the settings is stored as plain text in the SQLite file (`data/app.db`, not committed to git). It is never sent back to the browser in full; the page only shows a masked hint. A key and model saved in the settings take priority over the environment variables below.
 
 ## Environment variables
 
+All optional.
+
 | Variable | Purpose |
 |---|---|
-| `OPENROUTER_API_KEY` | OpenRouter key for the writing correction (optional; the rest of the app works without it) |
-| `OPENROUTER_MODEL` | Model on OpenRouter, default `anthropic/claude-opus-5.5` (cheaper: `anthropic/claude-sonnet-5.5`, `anthropic/claude-haiku-5.5`) |
+| `OPENROUTER_API_KEY` | OpenRouter key, used when no key is saved in the settings |
+| `OPENROUTER_MODEL` | Model on OpenRouter, used when no model is chosen in the settings (default `anthropic/claude-opus-5.5`) |
 | `ANTHROPIC_API_KEY` | Alternative to OpenRouter: direct Anthropic API key (used only if `OPENROUTER_API_KEY` is empty) |
 | `APP_PASSWORD` | Enables a login screen with this password (leave empty for local use) |
 | `DATABASE_PATH` | SQLite file location (default `./data/app.db`) |

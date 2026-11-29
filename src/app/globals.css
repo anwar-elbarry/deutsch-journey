@@ -179,4 +179,6 @@ details.phase > summary::-webkit-details-marker { display: none; }
 .wrong { color: var(--bad); text-decoration: line-through; }
 .right { color: var(--ok); font-weight: 600; }
 .error-box { background: color-mix(in srgb, var(--bad) 12%, transparent); color: var(--bad); padding: 10px 14px; border-radius: 8px; }
+.ok-box { background: color-mix(in srgb, var(--ok) 12%, transparent); color: var(--ok); padding: 10px 14px; border-radius: 8px; }
+select { max-width: 100%; }
 .login { max-width: 360px; margin: 15vh auto; }

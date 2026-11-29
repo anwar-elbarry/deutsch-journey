@@ -6,13 +6,15 @@ import { revalidatePath } from "next/cache";
 import { getDb } from "@/lib/db";
 import { today } from "@/lib/dates";
 import { AUTH_COOKIE, checkPassword, requireAuth, sessionToken } from "@/lib/auth";
-import { correctGerman, CorrectionError, hasApiKey } from "@/lib/ai";
-import { getSettings } from "@/lib/queries";
+import { correctGerman, CorrectionError, hasApiKey, openRouterKey } from "@/lib/ai";
+import { checkKey, listModels, type KeyCheck } from "@/lib/openrouter";
+import { deleteSetting, getSettings, setSetting } from "@/lib/queries";
 import { DEFAULT_SETTINGS, STUDY_CATEGORIES } from "@/lib/seed";
 
 const CATEGORY_KEYS = new Set<string>(STUDY_CATEGORIES.map((c) => c.key));
 const TASK_CATEGORIES = new Set(["german", "electrical", "applications", "visa"]);
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const MODEL_ID_RE = /^[A-Za-z0-9._:/-]+$/;
 
 function str(form: FormData, key: string): string {
   return String(form.get(key) ?? "").trim();
@@ -159,6 +161,76 @@ export async function saveSettings(form: FormData) {
   refreshAll();
 }
 
+// ---------- AI settings (OpenRouter key and model) ----------
+export interface AiSettingsState {
+  ok?: boolean;
+  message?: string;
+}
+
+function describeKeyCheck(check: KeyCheck): string {
+  if (check.status === "valid") {
+    const parts = ["Key works ✓"];
+    if (typeof check.usage === "number") parts.push(`used so far: $${check.usage.toFixed(2)}`);
+    if (typeof check.limitRemaining === "number") parts.push(`remaining on this key: $${check.limitRemaining.toFixed(2)}`);
+    return parts.join(" · ");
+  }
+  if (check.status === "invalid") return "OpenRouter rejected this key.";
+  return `Could not verify the key (${check.reason}).`;
+}
+
+export async function updateAiSettings(_prev: AiSettingsState, form: FormData): Promise<AiSettingsState> {
+  await requireAuth();
+  const intent = str(form, "intent");
+
+  if (intent === "remove") {
+    deleteSetting("openrouter_api_key");
+    refreshAll();
+    return { ok: true, message: "Key removed from the app." };
+  }
+
+  if (intent === "test") {
+    const current = openRouterKey();
+    if (!current) return { ok: false, message: "No key saved yet." };
+    const check = await checkKey(current.key);
+    return { ok: check.status === "valid", message: describeKeyCheck(check) };
+  }
+
+  // Save: validate everything first, then store.
+  const key = str(form, "api_key");
+  const model = str(form, "model");
+
+  if (model) {
+    if (model.length > 150 || !MODEL_ID_RE.test(model)) return { ok: false, message: "That model name is not valid." };
+    const { models, live } = await listModels();
+    if (live && !models.some((m) => m.id === model)) {
+      return {
+        ok: false,
+        message: "This model is not available on OpenRouter with structured outputs. Pick one from the list.",
+      };
+    }
+  }
+
+  let keyMessage = "";
+  if (key) {
+    if (key.includes(" ") || key.length < 20 || key.length > 300) {
+      return { ok: false, message: "That doesn't look like an OpenRouter key (it should start with sk-or-)." };
+    }
+    const check = await checkKey(key);
+    if (check.status === "invalid") {
+      return {
+        ok: false,
+        message: "OpenRouter rejected this key, so it was not saved. Check that you copied it completely.",
+      };
+    }
+    setSetting("openrouter_api_key", key);
+    keyMessage = ` ${describeKeyCheck(check)}`;
+  }
+  if (model) setSetting("ai_model", model);
+
+  refreshAll();
+  return { ok: true, message: `Gespeichert (saved).${keyMessage}` };
+}
+
 // ---------- writing journal ----------
 export interface CorrectState {
   error?: string;
@@ -171,7 +243,7 @@ export async function submitWriting(_prev: CorrectState, form: FormData): Promis
   const topic = str(form, "topic");
   if (text.length < 3) return { error: "Schreib etwas! (Write something first.)" };
   if (text.length > 4000) return { error: "Text is too long (max 4,000 characters)." };
-  if (!hasApiKey()) return { error: "No API key set. Add OPENROUTER_API_KEY to your .env file and restart the app." };
+  if (!hasApiKey()) return { error: "No API key set. Add your OpenRouter key in Einstellungen (settings)." };
 
   const settings = getSettings();
   try {

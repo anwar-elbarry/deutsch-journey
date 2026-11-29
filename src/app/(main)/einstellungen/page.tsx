@@ -1,11 +1,14 @@
 import { requirePage } from "@/lib/auth";
-import { hasApiKey, providerLabel } from "@/lib/ai";
+import { aiStatus } from "@/lib/ai";
+import { listModels, RECOMMENDED_MODELS } from "@/lib/openrouter";
 import { getSettings } from "@/lib/queries";
 import { saveSettings } from "@/app/actions";
+import AiSettingsForm from "@/components/AiSettingsForm";
 
 export default async function SettingsPage() {
   await requirePage();
   const s = getSettings();
+  const { models, live } = await listModels();
   return (
     <>
       <div className="page-head">
@@ -55,7 +58,7 @@ export default async function SettingsPage() {
         </div>
 
         <div className="card">
-          <h2>Schreiben (AI correction)</h2>
+          <h2>Schreiben (writing)</h2>
           <div className="form-grid">
             <label>
               Current level
@@ -74,17 +77,17 @@ export default async function SettingsPage() {
               </select>
             </label>
           </div>
-          <p className="small muted mt">
-            AI provider:{" "}
-            {hasApiKey() ? <span className="badge ok">{providerLabel()}</span> : <span className="badge bad">no API key</span>} — set{" "}
-            <code>OPENROUTER_API_KEY</code> (and optionally <code>OPENROUTER_MODEL</code>) in <code>.env</code>.
-          </p>
         </div>
 
         <div>
           <button className="primary">Speichern</button>
         </div>
       </form>
+
+      <div className="card mt">
+        <h2>KI (AI for the writing correction)</h2>
+        <AiSettingsForm status={aiStatus()} models={models} live={live} recommended={RECOMMENDED_MODELS} />
+      </div>
     </>
   );
 }

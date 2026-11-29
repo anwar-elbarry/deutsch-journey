@@ -2,6 +2,7 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
+import { getSecret, getSettings } from "./queries";
 
 export const MISTAKE_CATEGORIES = [
   "Artikel / Genus",
@@ -42,9 +43,24 @@ export class CorrectionError extends Error {}
 
 type Provider = "openrouter" | "anthropic";
 
-/** OpenRouter wins when its key is set; otherwise the Anthropic API is used directly. */
+export const DEFAULT_OPENROUTER_MODEL = "anthropic/claude-opus-5.5";
+
+/** The OpenRouter key saved in the app's settings wins over the OPENROUTER_API_KEY environment variable. */
+export function openRouterKey(): { key: string; source: "app" | "env" } | null {
+  const saved = getSecret("openrouter_api_key");
+  if (saved) return { key: saved, source: "app" };
+  if (process.env.OPENROUTER_API_KEY) return { key: process.env.OPENROUTER_API_KEY, source: "env" };
+  return null;
+}
+
+/** The model chosen in the app's settings wins over OPENROUTER_MODEL. */
+export function openRouterModel(): string {
+  return getSettings().ai_model || process.env.OPENROUTER_MODEL || DEFAULT_OPENROUTER_MODEL;
+}
+
+/** OpenRouter is used when it has a key; otherwise the Anthropic API is used directly. */
 export function provider(): Provider | null {
-  if (process.env.OPENROUTER_API_KEY) return "openrouter";
+  if (openRouterKey()) return "openrouter";
   if (process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN) return "anthropic";
   return null;
 }
@@ -53,15 +69,23 @@ export function hasApiKey(): boolean {
   return provider() !== null;
 }
 
-export function providerLabel(): string {
-  const p = provider();
-  if (p === "openrouter") return `OpenRouter · ${openRouterModel()}`;
-  if (p === "anthropic") return "Anthropic API · claude-opus-5-5";
-  return "none";
+export interface AiStatus {
+  provider: Provider | null;
+  model: string;
+  /** Masked key, e.g. "sk-or-…ab12". The full key never leaves the server. */
+  keyHint: string | null;
+  keySource: "app" | "env" | null;
 }
 
-function openRouterModel(): string {
-  return process.env.OPENROUTER_MODEL || "anthropic/claude-opus-5.5";
+export function aiStatus(): AiStatus {
+  const p = provider();
+  const k = openRouterKey();
+  return {
+    provider: p,
+    model: p === "anthropic" ? "claude-opus-5-5" : openRouterModel(),
+    keyHint: k ? (k.key.length > 16 ? `${k.key.slice(0, 6)}…${k.key.slice(-4)}` : "••••") : null,
+    keySource: k?.source ?? null,
+  };
 }
 
 let client: Anthropic | null = null;
@@ -95,7 +119,7 @@ export async function correctGerman(opts: CorrectOptions): Promise<Correction> {
   const p = provider();
   if (p === "openrouter") return correctWithOpenRouter(opts);
   if (p === "anthropic") return correctWithAnthropic(opts);
-  throw new CorrectionError("No API key set. Add OPENROUTER_API_KEY (or ANTHROPIC_API_KEY) to your .env file.");
+  throw new CorrectionError("No API key set. Add your OpenRouter key in Einstellungen (settings).");
 }
 
 // ---------- OpenRouter (OpenAI-compatible chat completions API) ----------
@@ -108,7 +132,7 @@ async function correctWithOpenRouter(opts: CorrectOptions): Promise<Correction> 
     res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
+        Authorization: `Bearer ${openRouterKey()?.key ?? ""}`,
         "Content-Type": "application/json",
         "X-Title": "Deutsch Journey",
       },
@@ -140,7 +164,7 @@ async function correctWithOpenRouter(opts: CorrectOptions): Promise<Correction> 
 
   if (!res.ok || body?.error) {
     const msg = body?.error?.message ?? res.statusText;
-    if (res.status === 401) throw new CorrectionError("Invalid OpenRouter key. Check OPENROUTER_API_KEY in your .env file.");
+    if (res.status === 401) throw new CorrectionError("Invalid OpenRouter key. Update it in Einstellungen (settings).");
     if (res.status === 402) throw new CorrectionError("Not enough OpenRouter credits. Top up at openrouter.ai/settings/credits.");
     if (res.status === 429) throw new CorrectionError("Rate limited by OpenRouter. Wait a minute and try again.");
     throw new CorrectionError(`OpenRouter error ${res.status}: ${msg}`);
@@ -159,11 +183,11 @@ async function correctWithOpenRouter(opts: CorrectOptions): Promise<Correction> 
   try {
     json = JSON.parse(raw);
   } catch {
-    throw new CorrectionError("The model's answer was not valid JSON. Try again, or choose another OPENROUTER_MODEL.");
+    throw new CorrectionError("The model's answer was not valid JSON. Try again, or choose another model in Einstellungen (settings).");
   }
   const parsed = CorrectionSchema.safeParse(json);
   if (!parsed.success) {
-    throw new CorrectionError("The model's answer did not have the expected format. Try again, or choose another OPENROUTER_MODEL.");
+    throw new CorrectionError("The model's answer did not have the expected format. Try again, or choose another model in Einstellungen (settings).");
   }
   return parsed.data;
 }

@@ -44,8 +44,8 @@ export default async function WritingPage({ searchParams }: { searchParams: Prom
 
       {!hasApiKey() && (
         <div className="error-box" style={{ marginBottom: 16 }}>
-          No API key configured. Add <code>OPENROUTER_API_KEY</code> to your <code>.env</code> file and restart the app to
-          enable corrections.
+          No API key yet. Add your OpenRouter key in <Link href="/einstellungen">Einstellungen (settings)</Link> to enable
+          corrections.
         </div>
       )}
 

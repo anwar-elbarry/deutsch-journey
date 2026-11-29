@@ -46,9 +46,28 @@ const GERMAN_KEYS = STUDY_CATEGORIES.filter((c) => c.german).map((c) => c.key);
 const germanFilter = `category IN (${GERMAN_KEYS.map((k) => `'${k}'`).join(",")})`;
 
 // ---------- settings ----------
+const SECRET_KEYS = ["openrouter_api_key"];
+
+/** All settings except secrets (API keys), so this is safe to use anywhere in pages. */
 export function getSettings(): Record<string, string> {
   const rows = getDb().prepare("SELECT key, value FROM settings").all() as { key: string; value: string }[];
-  return Object.fromEntries(rows.map((r) => [r.key, r.value]));
+  return Object.fromEntries(rows.filter((r) => !SECRET_KEYS.includes(r.key)).map((r) => [r.key, r.value]));
+}
+
+/** Server-side only: never send the returned value to the browser. */
+export function getSecret(key: string): string | null {
+  const row = getDb().prepare("SELECT value FROM settings WHERE key = ?").get(key) as { value: string } | undefined;
+  return row?.value || null;
+}
+
+export function setSetting(key: string, value: string): void {
+  getDb()
+    .prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
+    .run(key, value);
+}
+
+export function deleteSetting(key: string): void {
+  getDb().prepare("DELETE FROM settings WHERE key = ?").run(key);
 }
 
 export function num(settings: Record<string, string>, key: string, fallback: number): number {
