@@ -3,19 +3,21 @@
 import { useOptimistic, useTransition } from "react";
 import { deleteTask, setTaskStatus } from "@/app/actions";
 import type { Task } from "@/lib/queries";
+import { useT } from "./LangProvider";
 
 const NEXT: Record<Task["status"], Task["status"]> = { todo: "done", doing: "done", done: "todo" };
 
 export default function TaskRow({ task, categoryLabel, overdue }: { task: Task; categoryLabel: string; overdue: boolean }) {
   const [pending, start] = useTransition();
   const [status, setStatus] = useOptimistic(task.status);
+  const { t } = useT();
   const done = status === "done";
 
   return (
     <div className={`task ${done ? "done" : ""}`}>
       <button
         className={`check ${done ? "on" : ""}`}
-        aria-label={done ? "Mark as not done" : "Mark as done"}
+        aria-label={done ? t("today.markNotDone") : t("today.markDone")}
         disabled={pending}
         onClick={() =>
           start(async () => {
@@ -32,15 +34,15 @@ export default function TaskRow({ task, categoryLabel, overdue }: { task: Task; 
         {task.title}
         <div className="row small" style={{ gap: 6, marginTop: 2 }}>
           <span className="badge">{categoryLabel}</span>
-          {status === "doing" && <span className="badge warn">in Arbeit</span>}
-          {overdue && <span className="badge bad">überfällig</span>}
+          {status === "doing" && <span className="badge warn">{t("tasks.inProgress")}</span>}
+          {overdue && <span className="badge bad">{t("tasks.overdue")}</span>}
         </div>
       </div>
       {!done && (
         <button
           className="ghost small"
           disabled={pending}
-          title={status === "doing" ? "Back to to-do" : "Mark as in progress"}
+          title={status === "doing" ? t("tasks.backToTodo") : t("tasks.markInProgress")}
           onClick={() =>
             start(async () => {
               const next = status === "doing" ? "todo" : "doing";
@@ -55,9 +57,9 @@ export default function TaskRow({ task, categoryLabel, overdue }: { task: Task; 
       <button
         className="ghost small"
         disabled={pending}
-        title="Delete"
+        title={t("common.delete")}
         onClick={() => {
-          if (confirm(`Delete “${task.title}”?`)) start(() => deleteTask(task.id));
+          if (confirm(t("tasks.confirmDelete", { name: task.title }))) start(() => deleteTask(task.id));
         }}
       >
         ✕

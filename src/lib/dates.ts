@@ -24,8 +24,10 @@ export function daysBetween(from: string, to: string): number {
   return Math.round((toUTC(to) - toUTC(from)) / 86400000);
 }
 
-export function formatDate(d: string): string {
-  return new Date(toUTC(d)).toLocaleDateString("de-DE", {
+const LOCALES = { de: "de-DE", en: "en-GB" } as const;
+
+export function formatDate(d: string, lang: "de" | "en" = "de"): string {
+  return new Date(toUTC(d)).toLocaleDateString(LOCALES[lang], {
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -33,8 +35,8 @@ export function formatDate(d: string): string {
   });
 }
 
-export function weekday(d: string): string {
-  return new Date(toUTC(d)).toLocaleDateString("de-DE", { weekday: "short", timeZone: "UTC" });
+export function weekday(d: string, lang: "de" | "en" = "de"): string {
+  return new Date(toUTC(d)).toLocaleDateString(LOCALES[lang], { weekday: "short", timeZone: "UTC" });
 }
 
 export function formatMinutes(min: number): string {

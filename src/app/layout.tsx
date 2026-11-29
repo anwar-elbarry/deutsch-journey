@@ -1,4 +1,7 @@
 import type { Metadata, Viewport } from "next";
+import { connection } from "next/server";
+import LangProvider from "@/components/LangProvider";
+import { getLang } from "@/lib/lang";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -11,10 +14,14 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  await connection(); // the language comes from the settings in the database
+  const lang = getLang();
   return (
-    <html lang="de">
-      <body>{children}</body>
+    <html lang={lang}>
+      <body>
+        <LangProvider lang={lang}>{children}</LangProvider>
+      </body>
     </html>
   );
 }

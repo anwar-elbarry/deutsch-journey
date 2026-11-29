@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { logSession } from "@/app/actions";
+import { useT } from "./LangProvider";
 
 type Mode = "stopwatch" | "pomodoro";
 type Phase = "focus" | "break";
@@ -67,6 +68,7 @@ export default function StudyTimer({ categories }: { categories: { key: string; 
   const [message, setMessage] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const loaded = useRef(false);
+  const { t } = useT();
 
   useEffect(() => {
     setState(load());
@@ -89,47 +91,49 @@ export default function StudyTimer({ categories }: { categories: { key: string; 
       const minutes = Math.round(ms / 6000) / 10;
       if (minutes >= 1) {
         startTransition(() => logSession(s.category, minutes, s.mode === "pomodoro" ? "Pomodoro" : "Timer"));
-        setMessage(`✓ ${minutes} min ${label} gespeichert.`);
+        setMessage(t("timer.savedMsg", { minutes, label }));
       } else {
-        setMessage("Less than 1 minute — not saved.");
+        setMessage(t("timer.tooShort"));
       }
     },
-    [label],
+    [label, t],
   );
 
   // Tick + pomodoro phase changes.
   useEffect(() => {
     if (!running) return;
     const id = setInterval(() => {
-      const t = Date.now();
-      setNow(t);
+      const nowMs = Date.now();
+      setNow(nowMs);
       if (state.mode !== "pomodoro" || state.startedAt === null) return;
-      const el = state.accumulated + (t - state.startedAt);
+      const el = state.accumulated + (nowMs - state.startedAt);
       const limit = state.phase === "focus" ? FOCUS_MS : BREAK_MS;
       if (el >= limit) {
         beep();
         if (state.phase === "focus") {
           finishFocus(FOCUS_MS, state);
-          update({ ...state, phase: "break", startedAt: t, accumulated: 0 });
+          update({ ...state, phase: "break", startedAt: nowMs, accumulated: 0 });
         } else {
-          setMessage("Pause vorbei! Ready for the next Pomodoro.");
+          setMessage(t("timer.breakOver"));
           update({ ...state, phase: "focus", startedAt: null, accumulated: 0 });
         }
       }
     }, 500);
     return () => clearInterval(id);
-  }, [running, state, update, finishFocus]);
+  }, [running, state, update, finishFocus, t]);
 
   useEffect(() => {
-    document.title = running ? `${fmt(display)} · ${state.phase === "break" ? "Pause" : label}` : "Deutsch Journey";
-  }, [running, display, label, state.phase]);
+    document.title = running
+      ? `${fmt(display)} · ${state.phase === "break" ? t("timer.breakTitle") : label}`
+      : "Deutsch Journey";
+  }, [running, display, label, state.phase, t]);
 
   const startPause = () => {
     setMessage(null);
-    const t = Date.now();
-    setNow(t);
+    const nowMs = Date.now();
+    setNow(nowMs);
     if (running) update({ ...state, startedAt: null, accumulated: elapsed });
-    else update({ ...state, startedAt: t });
+    else update({ ...state, startedAt: nowMs });
   };
 
   const stopAndSave = () => {
@@ -147,7 +151,7 @@ export default function StudyTimer({ categories }: { categories: { key: string; 
   return (
     <div className="card">
       <div className="row between">
-        <h2>{state.phase === "break" ? "☕ Pause" : `⏱ ${label}`}</h2>
+        <h2>{state.phase === "break" ? t("timer.break") : `⏱ ${label}`}</h2>
         <div className="chips">
           {(["pomodoro", "stopwatch"] as Mode[]).map((m) => (
             <button
@@ -156,7 +160,7 @@ export default function StudyTimer({ categories }: { categories: { key: string; 
               disabled={locked}
               onClick={() => update({ ...state, mode: m, phase: "focus" })}
             >
-              {m === "pomodoro" ? "Pomodoro" : "Stoppuhr"}
+              {m === "pomodoro" ? t("timer.pomodoro") : t("timer.stopwatch")}
             </button>
           ))}
         </div>
@@ -168,20 +172,20 @@ export default function StudyTimer({ categories }: { categories: { key: string; 
 
       <div className="row" style={{ justifyContent: "center" }}>
         <button className="primary" onClick={startPause} style={{ minWidth: 110, justifyContent: "center" }}>
-          {running ? "Pause" : state.accumulated > 0 ? "Weiter" : "Start"}
+          {running ? t("timer.pause") : state.accumulated > 0 ? t("timer.resume") : t("timer.start")}
         </button>
         <button onClick={stopAndSave} disabled={!locked || pending || state.phase === "break"}>
-          Stopp & speichern
+          {t("timer.stopSave")}
         </button>
         <button className="ghost" onClick={reset} disabled={!locked}>
-          Reset
+          {t("timer.reset")}
         </button>
       </div>
       {message && <p className="small muted mt" style={{ textAlign: "center" }}>{message}</p>}
 
       <div className="mt">
         <div className="small muted" style={{ marginBottom: 6 }}>
-          Kategorie
+          {t("common.category")}
         </div>
         <div className="chips">
           {categories.map((c) => (
@@ -195,7 +199,7 @@ export default function StudyTimer({ categories }: { categories: { key: string; 
             </button>
           ))}
         </div>
-        {locked && <p className="small muted mt">Stop the timer to change category or mode.</p>}
+        {locked && <p className="small muted mt">{t("timer.locked")}</p>}
       </div>
     </div>
   );

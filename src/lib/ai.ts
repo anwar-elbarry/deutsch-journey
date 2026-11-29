@@ -119,7 +119,7 @@ export async function correctGerman(opts: CorrectOptions): Promise<Correction> {
   const p = provider();
   if (p === "openrouter") return correctWithOpenRouter(opts);
   if (p === "anthropic") return correctWithAnthropic(opts);
-  throw new CorrectionError("No API key set. Add your OpenRouter key in Einstellungen (settings).");
+  throw new CorrectionError("No API key set. Add your OpenRouter key in the settings.");
 }
 
 // ---------- OpenRouter (OpenAI-compatible chat completions API) ----------
@@ -164,7 +164,7 @@ async function correctWithOpenRouter(opts: CorrectOptions): Promise<Correction> 
 
   if (!res.ok || body?.error) {
     const msg = body?.error?.message ?? res.statusText;
-    if (res.status === 401) throw new CorrectionError("Invalid OpenRouter key. Update it in Einstellungen (settings).");
+    if (res.status === 401) throw new CorrectionError("Invalid OpenRouter key. Update it in the settings.");
     if (res.status === 402) throw new CorrectionError("Not enough OpenRouter credits. Top up at openrouter.ai/settings/credits.");
     if (res.status === 429) throw new CorrectionError("Rate limited by OpenRouter. Wait a minute and try again.");
     throw new CorrectionError(`OpenRouter error ${res.status}: ${msg}`);
@@ -183,11 +183,11 @@ async function correctWithOpenRouter(opts: CorrectOptions): Promise<Correction> 
   try {
     json = JSON.parse(raw);
   } catch {
-    throw new CorrectionError("The model's answer was not valid JSON. Try again, or choose another model in Einstellungen (settings).");
+    throw new CorrectionError("The model's answer was not valid JSON. Try again, or choose another model in the settings.");
   }
   const parsed = CorrectionSchema.safeParse(json);
   if (!parsed.success) {
-    throw new CorrectionError("The model's answer did not have the expected format. Try again, or choose another model in Einstellungen (settings).");
+    throw new CorrectionError("The model's answer did not have the expected format. Try again, or choose another model in the settings.");
   }
   return parsed.data;
 }

@@ -134,7 +134,7 @@ export const DAILY_BLOCKS: { start: string; end: string; activity: string; detai
   { start: "09:00", end: "10:30", activity: "Nicos Weg", detail: "2–3 lessons with all the exercises", category: "nicos" },
   { start: "10:45", end: "11:15", activity: "Grammatik", detail: "Today's grammar point (book + exercises)", category: "grammatik" },
   { start: "11:15", end: "11:35", activity: "Anki", detail: "Review + 15–20 new words", category: "anki" },
-  { start: "11:35", end: "12:00", activity: "Schreiben", detail: "5–10 sentences, corrected in the Schreiben tab", category: "schreiben" },
+  { start: "11:35", end: "12:00", activity: "Schreiben", detail: "5–10 sentences, corrected by the AI", category: "schreiben" },
   { start: "14:00", end: "14:45", activity: "Hören", detail: "Easy German (with subtitles) or a podcast", category: "hoeren" },
   { start: "14:45", end: "15:00", activity: "Laut lesen", detail: "Read a short text aloud (pronunciation)", category: "lesen" },
   { start: "17:00", end: "18:00", activity: "Sprechen", detail: "Discord / tutor / tandem partner", category: "sprechen" },
@@ -150,4 +150,5 @@ export const DEFAULT_SETTINGS: Record<string, string> = {
   nicos_target_date: "2027-03-15",
   current_level: "A1",
   explanation_language: "English",
+  ui_language: "de",
 };

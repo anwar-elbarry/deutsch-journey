@@ -2,18 +2,23 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { makeT, type MessageKey } from "@/lib/i18n";
+import { useT } from "./LangProvider";
 
-const LINKS = [
-  { href: "/", label: "Übersicht", en: "Dashboard" },
-  { href: "/heute", label: "Heute", en: "Today" },
-  { href: "/timer", label: "Timer", en: "Study timer" },
-  { href: "/schreiben", label: "Schreiben", en: "Writing" },
-  { href: "/aufgaben", label: "Aufgaben", en: "Tasks" },
-  { href: "/einstellungen", label: "Einstellungen", en: "Settings" },
+const LINKS: { href: string; key: MessageKey }[] = [
+  { href: "/", key: "nav.dashboard" },
+  { href: "/heute", key: "nav.today" },
+  { href: "/timer", key: "nav.timer" },
+  { href: "/schreiben", key: "nav.writing" },
+  { href: "/aufgaben", key: "nav.tasks" },
+  { href: "/einstellungen", key: "nav.settings" },
 ];
 
 export default function Nav({ logoutButton }: { logoutButton?: React.ReactNode }) {
   const path = usePathname();
+  const { t, lang } = useT();
+  // The small hint next to each link shows the word in the other language.
+  const other = makeT(lang === "de" ? "en" : "de");
   return (
     <nav className="nav">
       <div className="brand">
@@ -26,9 +31,11 @@ export default function Nav({ logoutButton }: { logoutButton?: React.ReactNode }
       </div>
       {LINKS.map((l) => {
         const active = l.href === "/" ? path === "/" : path.startsWith(l.href);
+        const label = t(l.key);
+        const hint = other(l.key);
         return (
           <Link key={l.href} href={l.href} className={active ? "active" : ""}>
-            {l.label} <small>{l.en}</small>
+            {label} {hint !== label && <small>{hint}</small>}
           </Link>
         );
       })}

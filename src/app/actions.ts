@@ -8,6 +8,7 @@ import { today } from "@/lib/dates";
 import { AUTH_COOKIE, checkPassword, requireAuth, sessionToken } from "@/lib/auth";
 import { correctGerman, CorrectionError, hasApiKey, openRouterKey } from "@/lib/ai";
 import { checkKey, listModels, type KeyCheck } from "@/lib/openrouter";
+import { getT } from "@/lib/lang";
 import { deleteSetting, getSettings, setSetting } from "@/lib/queries";
 import { DEFAULT_SETTINGS, STUDY_CATEGORIES } from "@/lib/seed";
 
@@ -26,7 +27,7 @@ function refreshAll() {
 
 // ---------- auth ----------
 export async function login(_prev: string | null, form: FormData): Promise<string | null> {
-  if (!checkPassword(str(form, "password"))) return "Falsches Passwort (wrong password).";
+  if (!checkPassword(str(form, "password"))) return getT().t("login.wrong");
   (await cookies()).set(AUTH_COOKIE, sessionToken(), {
     httpOnly: true,
     sameSite: "lax",
@@ -156,6 +157,7 @@ export async function saveSettings(form: FormData) {
   const ins = getDb().prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value");
   for (const key of Object.keys(DEFAULT_SETTINGS)) {
     const v = str(form, key);
+    if (key === "ui_language" && v !== "de" && v !== "en") continue;
     if (v) ins.run(key, v.slice(0, 100));
   }
   refreshAll();
@@ -228,7 +230,7 @@ export async function updateAiSettings(_prev: AiSettingsState, form: FormData): 
   if (model) setSetting("ai_model", model);
 
   refreshAll();
-  return { ok: true, message: `Gespeichert (saved).${keyMessage}` };
+  return { ok: true, message: `${getT().t("common.saved")}${keyMessage}` };
 }
 
 // ---------- writing journal ----------
@@ -241,9 +243,9 @@ export async function submitWriting(_prev: CorrectState, form: FormData): Promis
   await requireAuth();
   const text = str(form, "text");
   const topic = str(form, "topic");
-  if (text.length < 3) return { error: "Schreib etwas! (Write something first.)" };
+  if (text.length < 3) return { error: getT().t("write.empty") };
   if (text.length > 4000) return { error: "Text is too long (max 4,000 characters)." };
-  if (!hasApiKey()) return { error: "No API key set. Add your OpenRouter key in Einstellungen (settings)." };
+  if (!hasApiKey()) return { error: "No API key set. Add your OpenRouter key in the settings." };
 
   const settings = getSettings();
   try {

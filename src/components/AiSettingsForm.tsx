@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import { updateAiSettings, type AiSettingsState } from "@/app/actions";
 import type { AiStatus } from "@/lib/ai";
 import type { ModelOption } from "@/lib/openrouter";
+import { useT } from "./LangProvider";
 
 interface Props {
   status: AiStatus;
@@ -14,6 +15,7 @@ interface Props {
 
 export default function AiSettingsForm({ status, models, live, recommended }: Props) {
   const [state, action, pending] = useActionState<AiSettingsState, FormData>(updateAiSettings, {});
+  const { t } = useT();
 
   const usesOpenRouter = status.provider !== "anthropic";
   const byId = new Map(models.map((m) => [m.id, m]));
@@ -33,33 +35,37 @@ export default function AiSettingsForm({ status, models, live, recommended }: Pr
   return (
     <form action={action} className="stack">
       <div className="row small">
-        <span className="muted">Status:</span>
+        <span className="muted">{t("ai.status")}</span>
         {status.provider === "openrouter" && <span className="badge ok">OpenRouter · {status.model}</span>}
         {status.provider === "anthropic" && <span className="badge ok">Anthropic API · {status.model}</span>}
-        {status.provider === null && <span className="badge bad">kein API-Key (no key)</span>}
+        {status.provider === null && <span className="badge bad">{t("ai.noKey")}</span>}
         {status.keyHint && (
           <span className="muted">
-            Key: <code>{status.keyHint}</code> ({status.keySource === "app" ? "saved in the app" : "from the .env file"})
+            Key: <code>{status.keyHint}</code> ({status.keySource === "app" ? t("ai.keyInApp") : t("ai.keyInEnv")})
           </span>
         )}
       </div>
 
       <div className="form-grid">
         <label>
-          OpenRouter API-Key
+          {t("ai.keyLabel")}
           <input
             type="password"
             name="api_key"
             autoComplete="off"
             spellCheck={false}
-            placeholder={status.keyHint ? "Leave empty to keep the current key" : "sk-or-v1-…"}
+            placeholder={status.keyHint ? t("ai.keyKeep") : "sk-or-v1-…"}
           />
         </label>
         <label>
-          Modell (model) — price per million tokens, input / output
+          {t("ai.model")}
           <select name="model" defaultValue={usesOpenRouter ? status.model : top[0]?.id} key={status.model}>
-            {currentMissing && <option value={status.model}>{status.model} (current)</option>}
-            {top.length > 0 && <optgroup label="Empfohlen (recommended)">{top.map(option)}</optgroup>}
+            {currentMissing && (
+              <option value={status.model}>
+                {status.model} {t("ai.current")}
+              </option>
+            )}
+            {top.length > 0 && <optgroup label={t("ai.recommended")}>{top.map(option)}</optgroup>}
             {[...vendors.entries()]
               .sort(([a], [b]) => a.localeCompare(b))
               .map(([vendor, list]) => (
@@ -75,10 +81,10 @@ export default function AiSettingsForm({ status, models, live, recommended }: Pr
 
       <div className="row">
         <button className="primary" name="intent" value="save" disabled={pending}>
-          {pending ? "…" : "Speichern"}
+          {pending ? "…" : t("common.save")}
         </button>
         <button name="intent" value="test" disabled={pending || !status.keyHint}>
-          Key testen (test)
+          {t("ai.test")}
         </button>
         {status.keySource === "app" && (
           <button
@@ -87,21 +93,16 @@ export default function AiSettingsForm({ status, models, live, recommended }: Pr
             value="remove"
             disabled={pending}
             onClick={(e) => {
-              if (!confirm("Remove the saved OpenRouter key from the app?")) e.preventDefault();
+              if (!confirm(t("ai.confirmRemove"))) e.preventDefault();
             }}
           >
-            Key entfernen (remove)
+            {t("ai.remove")}
           </button>
         )}
       </div>
 
       <p className="small muted">
-        Get a key at openrouter.ai/keys. The key is stored only in this app&apos;s database on the server and is never
-        shown again in full.{" "}
-        {live
-          ? `${models.length} models support the correction format.`
-          : "Could not load OpenRouter's model list, so only the recommended models are shown."}{" "}
-        Opus gives the best explanations; Sonnet and Haiku are cheaper.
+        {t("ai.hint")} {live ? t("ai.modelsLive", { n: models.length }) : t("ai.modelsFallback")} {t("ai.modelTip")}
       </p>
     </form>
   );

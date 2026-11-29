@@ -12,7 +12,7 @@ A personal web app to plan and track my path from German A1 to an Ausbildung in 
 - **Schreiben (writing):** write a short German text, get it corrected by an AI model (Claude via OpenRouter by default) with explanations, a CEFR estimate and a more natural version. Mistakes are tracked by type (articles, cases, word order…) and new words are collected into an Anki-ready CSV.
 - **Einstellungen (settings):** exam dates, daily goal, Nicos Weg target, level and explanation language. The OpenRouter API key and the AI model are also set here: the key is checked with OpenRouter before it's saved, and the model is picked from OpenRouter's live list with prices.
 
-The interface is in simple German (with English hints) for daily immersion.
+The interface comes in two languages, chosen in the settings: simple German with English hints (the default, for daily immersion) or English. All interface texts live in `src/lib/i18n.ts`.
 
 ## Stack
 

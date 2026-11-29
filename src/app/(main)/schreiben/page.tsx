@@ -1,9 +1,12 @@
 import Link from "next/link";
 import { requirePage } from "@/lib/auth";
 import { hasApiKey } from "@/lib/ai";
+import { mistakeLabel } from "@/lib/i18n";
+import { getT } from "@/lib/lang";
 import { getSettings, getWriting, getWritings, mistakeStats, mistakesFor, vocabCount } from "@/lib/queries";
 import WritingForm from "@/components/WritingForm";
 
+// Writing prompts stay in German in both interface languages: they are part of the exercise.
 const TOPICS = [
   "Stell dich vor: Name, Alter, Stadt, Familie.",
   "Was machst du an einem normalen Tag?",
@@ -23,6 +26,7 @@ const TOPICS = [
 
 export default async function WritingPage({ searchParams }: { searchParams: Promise<{ id?: string }> }) {
   await requirePage();
+  const { t, lang } = getT();
   const { id } = await searchParams;
   const settings = getSettings();
   const writings = getWritings(15);
@@ -35,54 +39,50 @@ export default async function WritingPage({ searchParams }: { searchParams: Prom
   return (
     <>
       <div className="page-head">
-        <h1>Schreiben</h1>
-        <p>
-          Write 5–10 sentences every day. The AI corrects them, explains your mistakes in{" "}
-          {settings.explanation_language || "English"} and tracks which errors you make most.
-        </p>
+        <h1>{t("nav.writing")}</h1>
+        <p>{t("write.subtitle", { language: settings.explanation_language || "English" })}</p>
       </div>
 
       {!hasApiKey() && (
         <div className="error-box" style={{ marginBottom: 16 }}>
-          No API key yet. Add your OpenRouter key in <Link href="/einstellungen">Einstellungen (settings)</Link> to enable
-          corrections.
+          {t("write.noKey")} <Link href="/einstellungen">{t("nav.settings")}</Link> {t("write.noKeyEnd")}
         </div>
       )}
 
       <div className="grid grid-2">
         <div className="stack">
           <div className="card">
-            <h2>Neuer Text</h2>
+            <h2>{t("write.newText")}</h2>
             <WritingForm suggestedTopic={topic} topics={TOPICS} />
           </div>
 
           {selected && (
             <div className="card">
               <div className="row between">
-                <h2>Korrektur</h2>
+                <h2>{t("write.correction")}</h2>
                 <span className="badge gold">≈ {selected.cefr}</span>
               </div>
               <p>{selected.summary}</p>
-              {selected.topic && <p className="small muted">Thema: {selected.topic}</p>}
-              <h3 className="mt">Dein Text</h3>
+              {selected.topic && <p className="small muted">{t("write.topicLabel", { topic: selected.topic })}</p>}
+              <h3 className="mt">{t("write.yourText")}</h3>
               <div className="diff-box">{selected.original}</div>
-              <h3 className="mt">Korrigiert</h3>
+              <h3 className="mt">{t("write.corrected")}</h3>
               <div className="diff-box">{selected.corrected}</div>
               {selected.better_version && selected.better_version !== selected.corrected && (
                 <>
-                  <h3 className="mt">Natürlicher (more natural)</h3>
+                  <h3 className="mt">{t("write.natural")}</h3>
                   <div className="diff-box">{selected.better_version}</div>
                 </>
               )}
-              <h3 className="mt">Fehler ({mistakes.length})</h3>
+              <h3 className="mt">{t("write.mistakes", { n: mistakes.length })}</h3>
               {mistakes.length === 0 ? (
-                <p className="small">Keine Fehler. Super! 🎉</p>
+                <p className="small">{t("write.noMistakes")}</p>
               ) : (
                 mistakes.map((m) => (
                   <div key={m.id} className="mistake">
                     <div className="row">
                       <span className="wrong">{m.original}</span> → <span className="right">{m.correction}</span>
-                      <span className="badge">{m.category}</span>
+                      <span className="badge">{mistakeLabel(lang, m.category)}</span>
                     </div>
                     <div className="small muted">{m.explanation}</div>
                   </div>
@@ -94,15 +94,15 @@ export default async function WritingPage({ searchParams }: { searchParams: Prom
 
         <div className="stack">
           <div className="card">
-            <h2>Deine häufigsten Fehler (30 Tage)</h2>
+            <h2>{t("write.topMistakes")}</h2>
             {stats.length === 0 ? (
-              <p className="small muted">No data yet. Your top mistake types will appear here.</p>
+              <p className="small muted">{t("write.topMistakesEmpty")}</p>
             ) : (
               <div className="stack">
                 {stats.map((s) => (
                   <div key={s.category}>
                     <div className="row between small">
-                      <span>{s.category}</span>
+                      <span>{mistakeLabel(lang, s.category)}</span>
                       <span className="muted">{s.n}</span>
                     </div>
                     <div className="bar">
@@ -110,26 +110,26 @@ export default async function WritingPage({ searchParams }: { searchParams: Prom
                     </div>
                   </div>
                 ))}
-                <p className="small muted">Focus your grammar time this week on the top one.</p>
+                <p className="small muted">{t("write.topMistakesTip")}</p>
               </div>
             )}
           </div>
 
           <div className="card">
             <div className="row between">
-              <h2>Wortschatz (vocabulary)</h2>
-              <span className="muted small">{vocabCount()} Wörter</span>
+              <h2>{t("write.vocab")}</h2>
+              <span className="muted small">{t("write.words", { n: vocabCount() })}</span>
             </div>
-            <p className="small muted">New words from your corrections, ready to import into Anki (File → Import).</p>
+            <p className="small muted">{t("write.vocabHint")}</p>
             <a className="btn" href="/api/vocab" download>
-              ⬇ Anki-CSV herunterladen
+              {t("write.download")}
             </a>
           </div>
 
           <div className="card">
-            <h2>Verlauf (history)</h2>
+            <h2>{t("write.history")}</h2>
             {writings.length === 0 ? (
-              <p className="small muted">Noch keine Texte.</p>
+              <p className="small muted">{t("write.noTexts")}</p>
             ) : (
               writings.map((w) => (
                 <Link

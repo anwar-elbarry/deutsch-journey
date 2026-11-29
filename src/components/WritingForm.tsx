@@ -3,9 +3,11 @@
 import { useActionState, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { submitWriting, type CorrectState } from "@/app/actions";
+import { useT } from "./LangProvider";
 
 export default function WritingForm({ suggestedTopic, topics }: { suggestedTopic: string; topics: string[] }) {
   const router = useRouter();
+  const { t } = useT();
   const [state, action, pending] = useActionState<CorrectState, FormData>(submitWriting, {});
   const [topic, setTopic] = useState(suggestedTopic);
   const [text, setText] = useState("");
@@ -22,13 +24,13 @@ export default function WritingForm({ suggestedTopic, topics }: { suggestedTopic
   return (
     <form action={action} className="stack">
       <label>
-        Thema (topic)
+        {t("write.topic")}
         <div className="row" style={{ flexWrap: "nowrap" }}>
           <input name="topic" value={topic} onChange={(e) => setTopic(e.target.value)} style={{ flex: 1 }} />
           <button
             type="button"
             className="ghost"
-            title="Another topic"
+            title={t("write.anotherTopic")}
             onClick={() => setTopic(topics[Math.floor(Math.random() * topics.length)])}
           >
             🎲
@@ -36,7 +38,7 @@ export default function WritingForm({ suggestedTopic, topics }: { suggestedTopic
         </div>
       </label>
       <label>
-        Text
+        {t("write.text")}
         <textarea
           name="text"
           value={text}
@@ -48,9 +50,9 @@ export default function WritingForm({ suggestedTopic, topics }: { suggestedTopic
       </label>
       {state.error && <div className="error-box small">{state.error}</div>}
       <div className="row between">
-        <span className="small muted">{words} Wörter</span>
+        <span className="small muted">{t("write.words", { n: words })}</span>
         <button className="primary" disabled={pending || words === 0}>
-          {pending ? "Wird korrigiert …" : "Korrigieren lassen"}
+          {pending ? t("write.correcting") : t("write.submit")}
         </button>
       </div>
     </form>

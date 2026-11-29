@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { requirePage } from "@/lib/auth";
 import { addDays, daysBetween, formatDate, formatMinutes, today, weekday } from "@/lib/dates";
+import { studyLabel, type Lang, type T } from "@/lib/i18n";
+import { getT } from "@/lib/lang";
 import {
   currentPhase,
   getBlocks,
@@ -19,21 +21,23 @@ import {
 import { STUDY_CATEGORIES } from "@/lib/seed";
 import LessonButtons from "@/components/LessonButtons";
 
-const catLabel = (k: string) => STUDY_CATEGORIES.find((c) => c.key === k)?.label ?? k;
-
-function Countdown({ label, date }: { label: string; date: string }) {
+function Countdown({ label, date, t, lang }: { label: string; date: string; t: T; lang: Lang }) {
   const days = daysBetween(today(), date);
+  const formatted = formatDate(date, lang);
   return (
     <div className="card">
       <div className="stat-label">{label}</div>
       <div className="stat-value">{days >= 0 ? days : "✓"}</div>
-      <div className="stat-sub">{days >= 0 ? `Tage · ${formatDate(date)}` : `seit ${formatDate(date)}`}</div>
+      <div className="stat-sub">
+        {days >= 0 ? t("dash.daysUntil", { date: formatted }) : t("dash.since", { date: formatted })}
+      </div>
     </div>
   );
 }
 
 export default async function Dashboard() {
   await requirePage();
+  const { t, lang } = getT();
   const settings = getSettings();
   const d0 = today();
   const goal = num(settings, "daily_goal_minutes", 300);
@@ -55,44 +59,43 @@ export default async function Dashboard() {
   const checks = getDayChecks(d0);
   const s = streak(streakMin);
   const totalHours = totalGermanMinutes() / 60;
+  const catLabel = (k: string) => studyLabel(lang, k, STUDY_CATEGORIES.find((c) => c.key === k)?.label ?? k);
 
   const paceBadge =
     nicos.daysAheadOfTarget === null ? (
-      <span className="badge">noch keine Daten</span>
+      <span className="badge">{t("dash.noData")}</span>
     ) : nicos.daysAheadOfTarget >= 0 ? (
-      <span className="badge ok">{nicos.daysAheadOfTarget} Tage voraus</span>
+      <span className="badge ok">{t("dash.ahead", { n: nicos.daysAheadOfTarget })}</span>
     ) : (
-      <span className="badge bad">{-nicos.daysAheadOfTarget} Tage hinterher</span>
+      <span className="badge bad">{t("dash.behind", { n: -nicos.daysAheadOfTarget })}</span>
     );
 
   return (
     <>
       <div className="page-head">
-        <h1>Hallo! 👋</h1>
+        <h1>{t("dash.hello")}</h1>
         <p>
-          {weekday(d0)}, {formatDate(d0)} · {phase ? phase.name : "Plan"}
+          {weekday(d0, lang)}, {formatDate(d0, lang)} · {phase ? phase.name : t("dash.plan")}
         </p>
       </div>
 
       <div className="grid grid-4">
-        <Countdown label="B1-Prüfung" date={settings.b1_exam_date} />
-        <Countdown label="B2-Prüfung" date={settings.b2_exam_date} />
-        <Countdown label="Ausbildung" date={settings.ausbildung_start} />
+        <Countdown label={t("dash.b1")} date={settings.b1_exam_date} t={t} lang={lang} />
+        <Countdown label={t("dash.b2")} date={settings.b2_exam_date} t={t} lang={lang} />
+        <Countdown label={t("dash.ausbildung")} date={settings.ausbildung_start} t={t} lang={lang} />
         <div className="card">
-          <div className="stat-label">Streak 🔥</div>
+          <div className="stat-label">{t("dash.streak")}</div>
           <div className="stat-value">{s}</div>
-          <div className="stat-sub">
-            Tage mit ≥ {streakMin} min · {totalHours.toFixed(0)} h gesamt
-          </div>
+          <div className="stat-sub">{t("dash.streakSub", { min: streakMin, hours: totalHours.toFixed(0) })}</div>
         </div>
       </div>
 
       <div className="grid grid-2 mt">
         <div className="card">
           <div className="row between">
-            <h2>Heute (today)</h2>
+            <h2>{t("dash.today")}</h2>
             <Link href="/timer" className="btn">
-              ⏱ Timer
+              ⏱ {t("nav.timer")}
             </Link>
           </div>
           <div className="stat-value">
@@ -102,8 +105,8 @@ export default async function Dashboard() {
             <span style={{ width: `${Math.min(100, (todayMin / goal) * 100)}%` }} />
           </div>
           <p className="small muted mt">
-            Tagesplan: {checks.size} / {blocks.length} Blöcke erledigt ·{" "}
-            <Link href="/heute">öffnen →</Link>
+            {t("dash.planProgress", { done: checks.size, total: blocks.length })} ·{" "}
+            <Link href="/heute">{t("dash.open")}</Link>
           </p>
         </div>
 
@@ -113,15 +116,21 @@ export default async function Dashboard() {
             {paceBadge}
           </div>
           <div className="stat-value">
-            {nicos.done} <span className="muted small">/ {nicos.total} Lektionen</span>
+            {nicos.done}{" "}
+            <span className="muted small">
+              / {nicos.total} {t("dash.lessons")}
+            </span>
           </div>
           <div className="bar gold mt">
             <span style={{ width: `${Math.min(100, (nicos.done / nicos.total) * 100)}%` }} />
           </div>
           <p className="small muted mt">
-            Tempo: {nicos.pacePerDay.toFixed(1)}/Tag · nötig: {nicos.neededPerDay.toFixed(1)}/Tag bis{" "}
-            {formatDate(nicos.targetDate)}
-            {nicos.projectedFinish && <> · Prognose: fertig am {formatDate(nicos.projectedFinish)}</>}
+            {t("dash.pace", {
+              pace: nicos.pacePerDay.toFixed(1),
+              needed: nicos.neededPerDay.toFixed(1),
+              date: formatDate(nicos.targetDate, lang),
+            })}
+            {nicos.projectedFinish && <> · {t("dash.forecast", { date: formatDate(nicos.projectedFinish, lang) })}</>}
           </p>
           <LessonButtons todayCount={nicos.todayCount} />
         </div>
@@ -130,7 +139,7 @@ export default async function Dashboard() {
       <div className="grid grid-2 mt">
         <div className="card">
           <div className="row between">
-            <h2>Letzte 7 Tage (German)</h2>
+            <h2>{t("dash.last7")}</h2>
             <span className="muted small">{formatMinutes(weekTotal)}</span>
           </div>
           <div className="week">
@@ -144,7 +153,7 @@ export default async function Dashboard() {
                     style={{ height: `${(m / weekMax) * 100}%` }}
                     title={`${d}: ${formatMinutes(m)}`}
                   />
-                  <span className="lbl">{weekday(d)}</span>
+                  <span className="lbl">{weekday(d, lang)}</span>
                 </div>
               );
             })}
@@ -162,13 +171,13 @@ export default async function Dashboard() {
         </div>
 
         <div className="card">
-          <h2>Nächste Schritte (next steps)</h2>
+          <h2>{t("dash.nextSteps")}</h2>
           {checkpoint && (
             <div className="stack" style={{ marginBottom: 12 }}>
-              <div className="small muted">Nächster Checkpoint</div>
+              <div className="small muted">{t("dash.nextCheckpoint")}</div>
               <div className="row between">
                 <strong>✅ {checkpoint.title}</strong>
-                {checkpoint.due_date && <span className="badge gold">{formatDate(checkpoint.due_date)}</span>}
+                {checkpoint.due_date && <span className="badge gold">{formatDate(checkpoint.due_date, lang)}</span>}
               </div>
             </div>
           )}
@@ -185,21 +194,21 @@ export default async function Dashboard() {
               </div>
             </div>
           )}
-          <div className="small muted">Fällig in 14 Tagen (due soon)</div>
+          <div className="small muted">{t("dash.dueSoon")}</div>
           {dueSoon.length === 0 ? (
-            <p className="small muted">Nichts fällig. 🎉</p>
+            <p className="small muted">{t("dash.nothingDue")}</p>
           ) : (
-            dueSoon.map((t) => (
-              <div key={t.id} className="row between small" style={{ padding: "4px 0" }}>
-                <span>{t.title}</span>
-                {t.due_date && (
-                  <span className={`badge ${t.due_date < d0 ? "bad" : ""}`}>{formatDate(t.due_date)}</span>
+            dueSoon.map((task) => (
+              <div key={task.id} className="row between small" style={{ padding: "4px 0" }}>
+                <span>{task.title}</span>
+                {task.due_date && (
+                  <span className={`badge ${task.due_date < d0 ? "bad" : ""}`}>{formatDate(task.due_date, lang)}</span>
                 )}
               </div>
             ))
           )}
           <p className="small mt">
-            <Link href="/aufgaben">Alle Aufgaben →</Link>
+            <Link href="/aufgaben">{t("dash.allTasks")}</Link>
           </p>
         </div>
       </div>
