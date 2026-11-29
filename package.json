@@ -1,0 +1,28 @@
+{
+  "name": "deutsch-journey",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Personal planner for learning German and preparing an Ausbildung in Germany",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.14.0",
+    "next": "16.4.6",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "server-only": "0.0.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "@types/react": "19.3.3",
+    "typescript": "5.9.3"
+  }
+}
