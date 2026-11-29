@@ -10,7 +10,10 @@ const LINKS: { href: string; key: MessageKey }[] = [
   { href: "/heute", key: "nav.today" },
   { href: "/timer", key: "nav.timer" },
   { href: "/schreiben", key: "nav.writing" },
+  { href: "/vokabeln", key: "nav.vocab" },
+  { href: "/uebungen", key: "nav.drills" },
   { href: "/aufgaben", key: "nav.tasks" },
+  { href: "/rueckblick", key: "nav.review" },
   { href: "/einstellungen", key: "nav.settings" },
 ];
 

@@ -117,7 +117,7 @@ export const PHASES: PhaseSeed[] = [
 export const STUDY_CATEGORIES = [
   { key: "nicos", label: "Nicos Weg", german: true },
   { key: "grammatik", label: "Grammatik", german: true },
-  { key: "anki", label: "Anki", german: true },
+  { key: "anki", label: "Vokabeln", german: true },
   { key: "schreiben", label: "Schreiben", german: true },
   { key: "hoeren", label: "Hören", german: true },
   { key: "sprechen", label: "Sprechen", german: true },
@@ -133,7 +133,7 @@ export type StudyCategory = (typeof STUDY_CATEGORIES)[number]["key"];
 export const DAILY_BLOCKS: { start: string; end: string; activity: string; detail: string; category: StudyCategory }[] = [
   { start: "09:00", end: "10:30", activity: "Nicos Weg", detail: "2–3 lessons with all the exercises", category: "nicos" },
   { start: "10:45", end: "11:15", activity: "Grammatik", detail: "Today's grammar point (book + exercises)", category: "grammatik" },
-  { start: "11:15", end: "11:35", activity: "Anki", detail: "Review + 15–20 new words", category: "anki" },
+  { start: "11:15", end: "11:35", activity: "Vokabeln", detail: "Review the due cards in the vocabulary trainer", category: "anki" },
   { start: "11:35", end: "12:00", activity: "Schreiben", detail: "5–10 sentences, corrected by the AI", category: "schreiben" },
   { start: "14:00", end: "14:45", activity: "Hören", detail: "Easy German (with subtitles) or a podcast", category: "hoeren" },
   { start: "14:45", end: "15:00", activity: "Laut lesen", detail: "Read a short text aloud (pronunciation)", category: "lesen" },

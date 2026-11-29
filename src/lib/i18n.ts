@@ -228,6 +228,122 @@ const M = {
     de: "Opus gives the best explanations; Sonnet and Haiku are cheaper.",
     en: "Opus gives the best explanations; Sonnet and Haiku are cheaper.",
   },
+
+  // ---- navigation (learning tools) ----
+  "nav.vocab": { de: "Vokabeln", en: "Vocabulary" },
+  "nav.drills": { de: "Übungen", en: "Drills" },
+  "nav.review": { de: "Rückblick", en: "Review" },
+  "dash.reviewDue": { de: "Zeit für deinen Wochenrückblick →", en: "Time for your weekly review →" },
+
+  // ---- vocabulary trainer ----
+  "vocab.subtitle": {
+    de: "Flashcards with spaced repetition: words you know come back less often. New words from your corrections are added automatically.",
+    en: "Flashcards with spaced repetition: words you know come back less often. New words from your corrections are added automatically.",
+  },
+  "vocab.due": { de: "Fällig (due)", en: "Due" },
+  "vocab.new": { de: "Neu", en: "New" },
+  "vocab.total": { de: "Gesamt", en: "Total" },
+  "vocab.learned": { de: "Gelernt (≥ 21 Tage)", en: "Learned (≥ 21 days)" },
+  "vocab.reviewedToday": { de: "Heute wiederholt", en: "Reviewed today" },
+  "vocab.session": { de: "Wiederholen (review)", en: "Review" },
+  "vocab.start": { de: "Los geht's ({n} Karten)", en: "Start ({n} cards)" },
+  "vocab.nothingDue": {
+    de: "Nichts fällig. 🎉 Come back tomorrow, or add new words below.",
+    en: "Nothing due. 🎉 Come back tomorrow, or add new words below.",
+  },
+  "vocab.show": { de: "Antwort zeigen", en: "Show answer" },
+  "vocab.again": { de: "Nochmal", en: "Again" },
+  "vocab.hard": { de: "Schwer", en: "Hard" },
+  "vocab.good": { de: "Gut", en: "Good" },
+  "vocab.easy": { de: "Einfach", en: "Easy" },
+  "vocab.finished": { de: "Fertig! {n} Karten wiederholt. 🎉", en: "Done! {n} cards reviewed. 🎉" },
+  "vocab.end": { de: "Beenden", en: "End session" },
+  "vocab.left": { de: "noch {n}", en: "{n} left" },
+  "vocab.keys": {
+    de: "Tastatur: Leertaste = zeigen, 1–4 = bewerten",
+    en: "Keyboard: space = show answer, 1–4 = grade",
+  },
+  "vocab.addTitle": { de: "Wort hinzufügen (add a word)", en: "Add a word" },
+  "vocab.german": { de: "Deutsch", en: "German" },
+  "vocab.germanExample": { de: "z. B. die Steckdose", en: "e.g. die Steckdose" },
+  "vocab.meaning": { de: "Bedeutung (meaning)", en: "Meaning" },
+  "vocab.meaningExample": { de: "z. B. socket / prise", en: "e.g. socket / prise" },
+  "vocab.needBoth": { de: "Enter the German word and its meaning.", en: "Enter the German word and its meaning." },
+  "vocab.exists": { de: "„{word}“ ist schon in deiner Liste.", en: "“{word}” is already in your list." },
+  "vocab.added": { de: "„{word}“ hinzugefügt.", en: "“{word}” added." },
+  "vocab.list": { de: "Alle Wörter ({n})", en: "All words ({n})" },
+  "vocab.next": { de: "Nächste Wiederholung", en: "Next review" },
+  "vocab.statusNew": { de: "neu", en: "new" },
+  "vocab.empty": {
+    de: "Noch keine Wörter. Add some here, or get them from your writing corrections.",
+    en: "No words yet. Add some here, or get them from your writing corrections.",
+  },
+  "vocab.confirmDelete": { de: "„{word}“ löschen?", en: "Delete “{word}”?" },
+
+  // ---- mistake drills ----
+  "drill.subtitle": {
+    de: "Gap-fill exercises written by the AI for one mistake type, built from the mistakes you actually made.",
+    en: "Gap-fill exercises written by the AI for one mistake type, built from the mistakes you actually made.",
+  },
+  "drill.new": { de: "Neue Übung (new drill)", en: "New drill" },
+  "drill.type": { de: "Fehlertyp (mistake type)", en: "Mistake type" },
+  "drill.count": { de: "{n}× in 30 Tagen", en: "{n}× in 30 days" },
+  "drill.generate": { de: "Übung erstellen", en: "Create drill" },
+  "drill.generating": { de: "Wird erstellt …", en: "Creating …" },
+  "drill.rule": { de: "Regel (rule)", en: "Rule" },
+  "drill.check": { de: "Prüfen (check)", en: "Check answers" },
+  "drill.caps": {
+    de: "Capital letters count. Punctuation doesn't.",
+    en: "Capital letters count. Punctuation doesn't.",
+  },
+  "drill.result": { de: "Ergebnis: {score} / {total}", en: "Result: {score} / {total}" },
+  "drill.correctAnswer": { de: "Richtig:", en: "Correct:" },
+  "drill.noAnswer": { de: "(keine Antwort)", en: "(no answer)" },
+  "drill.another": { de: "Noch eine Übung zu diesem Typ", en: "Another drill of this type" },
+  "drill.history": { de: "Verlauf (history)", en: "History" },
+  "drill.none": { de: "Noch keine Übungen.", en: "No drills yet." },
+  "drill.open": { de: "offen", en: "not done" },
+  "drill.confirmDelete": { de: "Diese Übung löschen?", en: "Delete this drill?" },
+
+  // ---- weekly review ----
+  "review.subtitle": {
+    de: "Your last 7 days in numbers, and an AI coach that turns them into three actions for next week.",
+    en: "Your last 7 days in numbers, and an AI coach that turns them into three actions for next week.",
+  },
+  "review.week": { de: "Letzte 7 Tage ({from} – {to})", en: "Last 7 days ({from} – {to})" },
+  "review.german": { de: "Deutsch gelernt", en: "German studied" },
+  "review.ofTarget": { de: "{pct}% vom Wochenziel ({target})", en: "{pct}% of the weekly target ({target})" },
+  "review.vsLast": { de: "Vorwoche: {minutes}", en: "week before: {minutes}" },
+  "review.daysStudied": { de: "Lerntage", en: "Days studied" },
+  "review.daysSub": { de: "von 7 · Streak {n}", en: "of 7 · streak {n}" },
+  "review.lessons": { de: "Nicos-Weg-Lektionen", en: "Nicos Weg lessons" },
+  "review.lessonsSub": { de: "{done} / {total} gesamt", en: "{done} / {total} in total" },
+  "review.tasks": { de: "Aufgaben erledigt", en: "Tasks done" },
+  "review.overdue": { de: "{n} überfällig", en: "{n} overdue" },
+  "review.writing": { de: "Texte geschrieben", en: "Texts written" },
+  "review.vocab": { de: "Vokabeln wiederholt", en: "Vocabulary reviews" },
+  "review.vocabSub": { de: "{n} jetzt fällig", en: "{n} due now" },
+  "review.drills": { de: "Übungen gemacht", en: "Drills done" },
+  "review.drillAvg": { de: "Durchschnitt {pct}%", en: "average {pct}%" },
+  "review.topMistakes": { de: "Häufigste Fehler der Woche", en: "Most frequent mistakes this week" },
+  "review.noMistakes": { de: "No corrections this week.", en: "No corrections this week." },
+  "review.byCategory": { de: "Zeit nach Kategorie", en: "Time by category" },
+  "review.noTime": { de: "No study time logged this week.", en: "No study time logged this week." },
+  "review.coach": { de: "KI-Coach (AI coach)", en: "AI coach" },
+  "review.coachHint": {
+    de: "The coach reads the numbers above and proposes three actions for next week. Best done on Sunday.",
+    en: "The coach reads the numbers above and proposes three actions for next week. Best done on Sunday.",
+  },
+  "review.generate": { de: "Rückblick erstellen", en: "Create this week's review" },
+  "review.generating": { de: "Wird erstellt …", en: "Creating …" },
+  "review.title": { de: "Rückblick {from} – {to}", en: "Review of {from} – {to}" },
+  "review.wentWell": { de: "Gut gelaufen (went well)", en: "Went well" },
+  "review.improve": { de: "Verbessern (to improve)", en: "To improve" },
+  "review.actions": { de: "Aktionen für nächste Woche", en: "Actions for next week" },
+  "review.addTask": { de: "+ Als Aufgabe", en: "+ Add as task" },
+  "review.added": { de: "✓ Aufgabe erstellt", en: "✓ Task created" },
+  "review.history": { de: "Frühere Rückblicke", en: "Earlier reviews" },
+  "review.confirmDelete": { de: "Diesen Rückblick löschen?", en: "Delete this review?" },
 } as const;
 
 export type MessageKey = keyof typeof M;
@@ -246,7 +362,7 @@ export function makeT(lang: Lang): T {
 const STUDY_LABELS_EN: Record<string, string> = {
   nicos: "Nicos Weg",
   grammatik: "Grammar",
-  anki: "Anki",
+  anki: "Vocabulary",
   schreiben: "Writing",
   hoeren: "Listening",
   sprechen: "Speaking",
@@ -278,6 +394,7 @@ export function taskCategoryLabel(lang: Lang, key: string): string {
 // Names of the default daily blocks. Blocks you add yourself keep the name you gave them.
 const ACTIVITY_EN: Record<string, string> = {
   Grammatik: "Grammar",
+  Vokabeln: "Vocabulary",
   Schreiben: "Writing",
   Hören: "Listening",
   "Laut lesen": "Reading aloud",
@@ -309,5 +426,6 @@ export function mistakeLabel(lang: Lang, category: string): string {
 /** Notes of sessions logged by ticking a daily block are stored as "Plan: <activity> #<block id>". */
 export function sessionNote(lang: Lang, note: string): string {
   const match = /^Plan: (.+) #[0-9]+$/.exec(note);
+  if (note === "Vokabeltrainer") return lang === "en" ? "Vocabulary trainer" : note;
   return match ? `Plan: ${activityLabel(lang, match[1])}` : note;
 }

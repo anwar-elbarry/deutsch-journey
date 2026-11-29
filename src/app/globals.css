@@ -182,3 +182,24 @@ details.phase > summary::-webkit-details-marker { display: none; }
 .ok-box { background: color-mix(in srgb, var(--ok) 12%, transparent); color: var(--ok); padding: 10px 14px; border-radius: 8px; }
 select { max-width: 100%; }
 .login { max-width: 360px; margin: 15vh auto; }
+
+/* ---------- vocabulary trainer ---------- */
+.flashcard {
+  min-height: 190px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+  background: var(--surface-2); border-radius: var(--radius); padding: 24px 16px; margin-top: 8px; text-align: center;
+}
+.flash-front { font-size: 2rem; font-weight: 700; overflow-wrap: anywhere; }
+.flash-back { font-size: 1.25rem; color: var(--ok); font-weight: 600; overflow-wrap: anywhere; }
+.grade-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 12px; }
+.grade { flex-direction: column; gap: 2px; padding: 8px 4px; justify-content: center; }
+.grade.bad { border-color: var(--bad); color: var(--bad); }
+.grade.warn { border-color: var(--warn); color: var(--warn); }
+.grade.ok { border-color: var(--ok); color: var(--ok); }
+@media (max-width: 480px) { .grade-row { grid-template-columns: repeat(2, 1fr); } }
+
+/* ---------- drills and review ---------- */
+.drill-list { margin: 12px 0; padding-left: 22px; display: flex; flex-direction: column; gap: 14px; line-height: 2; }
+input.gap { width: 150px; max-width: 60vw; padding: 3px 8px; margin: 0 4px; border-style: dashed; }
+.plain-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+button.small { padding: 4px 10px; white-space: nowrap; flex-shrink: 0; }
+.nav { align-self: flex-start; }

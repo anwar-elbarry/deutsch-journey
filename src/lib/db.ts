@@ -82,7 +82,54 @@ CREATE TABLE IF NOT EXISTS vocab (
   writing_id INTEGER REFERENCES writings(id) ON DELETE SET NULL,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+CREATE TABLE IF NOT EXISTS vocab_reviews (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  vocab_id INTEGER NOT NULL REFERENCES vocab(id) ON DELETE CASCADE,
+  date TEXT NOT NULL,
+  grade TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_vocab_reviews_date ON vocab_reviews(date);
+CREATE TABLE IF NOT EXISTS drills (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  category TEXT NOT NULL,
+  title TEXT NOT NULL,
+  rule TEXT NOT NULL DEFAULT '',
+  items_json TEXT NOT NULL,
+  answers_json TEXT,
+  score INTEGER,
+  total INTEGER NOT NULL,
+  completed_at TEXT
+);
+CREATE TABLE IF NOT EXISTS weekly_reviews (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  week_start TEXT NOT NULL,
+  week_end TEXT NOT NULL,
+  stats_json TEXT NOT NULL,
+  summary TEXT NOT NULL,
+  went_well_json TEXT NOT NULL,
+  improve_json TEXT NOT NULL,
+  actions_json TEXT NOT NULL
+);
 `;
+
+// Columns added after the first version. Each entry runs once, on databases that don't have the column yet.
+const ADDED_COLUMNS: { table: string; column: string; definition: string }[] = [
+  { table: "vocab", column: "due_date", definition: "TEXT" },
+  { table: "vocab", column: "interval_days", definition: "INTEGER NOT NULL DEFAULT 0" },
+  { table: "vocab", column: "ease", definition: "REAL NOT NULL DEFAULT 2.5" },
+  { table: "vocab", column: "reps", definition: "INTEGER NOT NULL DEFAULT 0" },
+  { table: "vocab", column: "lapses", definition: "INTEGER NOT NULL DEFAULT 0" },
+  { table: "vocab", column: "last_reviewed", definition: "TEXT" },
+];
+
+function migrate(db: DatabaseSync) {
+  for (const { table, column, definition } of ADDED_COLUMNS) {
+    const columns = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
+    if (!columns.some((c) => c.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+  }
+}
 
 function seed(db: DatabaseSync) {
   const hasPhases = db.prepare("SELECT COUNT(*) AS n FROM phases").get() as { n: number };
@@ -113,6 +160,7 @@ function open(): DatabaseSync {
   const db = new DatabaseSync(file);
   db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;");
   db.exec(SCHEMA);
+  migrate(db);
   seed(db);
   return db;
 }

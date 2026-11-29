@@ -3,6 +3,7 @@ import { requirePage } from "@/lib/auth";
 import { addDays, daysBetween, formatDate, formatMinutes, today, weekday } from "@/lib/dates";
 import { studyLabel, type Lang, type T } from "@/lib/i18n";
 import { getT } from "@/lib/lang";
+import { daysSinceLastReview, vocabStats } from "@/lib/learning";
 import {
   currentPhase,
   getBlocks,
@@ -58,7 +59,13 @@ export default async function Dashboard() {
   const blocks = getBlocks();
   const checks = getDayChecks(d0);
   const s = streak(streakMin);
-  const totalHours = totalGermanMinutes() / 60;
+  const totalMinutes = totalGermanMinutes();
+  const totalHours = totalMinutes / 60;
+  const vocab = vocabStats();
+  const vocabDue = vocab.due + vocab.fresh;
+  const sinceReview = daysSinceLastReview();
+  // Suggest the weekly review once there is something to review and the last one is a week old.
+  const reviewDue = sinceReview === null ? totalMinutes >= 300 : sinceReview >= 7;
   const catLabel = (k: string) => studyLabel(lang, k, STUDY_CATEGORIES.find((c) => c.key === k)?.label ?? k);
 
   const paceBadge =
@@ -108,6 +115,16 @@ export default async function Dashboard() {
             {t("dash.planProgress", { done: checks.size, total: blocks.length })} ·{" "}
             <Link href="/heute">{t("dash.open")}</Link>
           </p>
+          {vocabDue > 0 && (
+            <p className="small muted">
+              {t("nav.vocab")}: {t("review.vocabSub", { n: vocabDue })} · <Link href="/vokabeln">{t("dash.open")}</Link>
+            </p>
+          )}
+          {reviewDue && (
+            <p className="small">
+              <Link href="/rueckblick">{t("dash.reviewDue")}</Link>
+            </p>
+          )}
         </div>
 
         <div className="card">

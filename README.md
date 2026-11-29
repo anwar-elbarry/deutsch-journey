@@ -10,6 +10,9 @@ A personal web app to plan and track my path from German A1 to an Ausbildung in 
 - **Timer:** Pomodoro (25/5) or stopwatch by category (Nicos Weg, grammar, Anki, writing, listening, speaking, maths, IT…), plus manual entries.
 - **Aufgaben (tasks):** the full plan (7 phases, 44 tasks and checkpoints from Dec 2026 to Aug 2028), with your own tasks on top.
 - **Schreiben (writing):** write a short German text, get it corrected by an AI model (Claude via OpenRouter by default) with explanations, a CEFR estimate and a more natural version. Mistakes are tracked by type (articles, cases, word order…) and new words are collected into an Anki-ready CSV.
+- **Vokabeln (vocabulary trainer):** flashcards with spaced repetition (a simplified SM-2 schedule, like Anki). Words from your corrections are added automatically, you can add your own, and each review is graded Again / Hard / Good / Easy. Keyboard: space to show the answer, 1–4 to grade.
+- **Übungen (mistake drills):** pick a mistake type (your most frequent one is preselected) and the AI writes ten gap-fill sentences around the mistakes you actually made. Answers are checked by the app, with the rule and an explanation for each item.
+- **Rückblick (weekly review):** your last seven days in numbers (study time against the weekly target, Nicos Weg lessons, tasks, texts, vocabulary reviews, drill scores, top mistakes). An AI coach turns them into a short summary and three concrete actions, each of which becomes a task with one click.
 - **Einstellungen (settings):** exam dates, daily goal, Nicos Weg target, level and explanation language. The OpenRouter API key and the AI model are also set here: the key is checked with OpenRouter before it's saved, and the model is picked from OpenRouter's live list with prices.
 
 The interface comes in two languages, chosen in the settings: simple German with English hints (the default, for daily immersion) or English. All interface texts live in `src/lib/i18n.ts`.
@@ -51,6 +54,7 @@ All optional.
 |---|---|
 | `OPENROUTER_API_KEY` | OpenRouter key, used when no key is saved in the settings |
 | `OPENROUTER_MODEL` | Model on OpenRouter, used when no model is chosen in the settings (default `anthropic/claude-opus-5.5`) |
+| `OPENROUTER_BASE_URL` | Another OpenAI-compatible endpoint to send AI requests to (default `https://openrouter.ai/api/v1`) |
 | `ANTHROPIC_API_KEY` | Alternative to OpenRouter: direct Anthropic API key (used only if `OPENROUTER_API_KEY` is empty) |
 | `APP_PASSWORD` | Enables a login screen with this password (leave empty for local use) |
 | `DATABASE_PATH` | SQLite file location (default `./data/app.db`) |
@@ -58,7 +62,8 @@ All optional.
 
 ## Roadmap
 
-- AI weekly review and task suggestions based on the actual pace
+- Speaking practice (record, transcribe, correct)
+- Goethe B1 writing exam simulator
 - Application tracker (company shortlist, status pipeline, follow-ups)
 - German interview simulator
 - PWA with reminders
