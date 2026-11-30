@@ -6,25 +6,33 @@ import { getDb } from "@/lib/db";
 import { addDays, today } from "@/lib/dates";
 import { requireAuth } from "@/lib/auth";
 import { AiError, hasApiKey, MISTAKE_CATEGORIES } from "@/lib/ai";
-import { generateDrill, generateWeeklyReview, REVIEW_TASK_CATEGORIES } from "@/lib/ai-learning";
 import {
-  addVocab,
+  CARD_FOCUS,
+  CARD_SOURCES,
+  generateCards,
+  generateDrill,
+  generateWeeklyReview,
+  REVIEW_TASK_CATEGORIES,
+  type CardFocus,
+  type CardSource,
+} from "@/lib/ai-learning";
+import { DIRECTIONS, type Direction, type WordData } from "@/lib/answers";
+import {
   completeDrill,
   deleteDrill,
   deleteReview,
-  deleteVocab,
   getDrill,
   getReview,
   recentMistakes,
-  reviewVocab,
   saveDrill,
   saveReview,
   setReviewActions,
   weekStats,
 } from "@/lib/learning";
 import { getT } from "@/lib/lang";
-import { currentPhase, getPhases, getSettings } from "@/lib/queries";
+import { currentPhase, getPhases, getSettings, getWritings } from "@/lib/queries";
 import { GRADES, type Grade } from "@/lib/srs";
+import { addWord, deleteWord, existingGerman, reviewCard, updateWord, type NewWord } from "@/lib/vocab";
 
 export interface ActionState {
   error?: string;
@@ -48,27 +56,122 @@ function aiFailure(error: unknown): ActionState {
 const NO_KEY = "No API key set. Add your OpenRouter key in the settings.";
 
 // ---------- vocabulary trainer ----------
-export async function addWord(_prev: ActionState, form: FormData): Promise<ActionState> {
+function splitAlternatives(s: string): string[] {
+  return s
+    .split(/[,;/]/)
+    .map((x) => x.trim())
+    .filter(Boolean);
+}
+
+/** Adds one word typed by hand. */
+export async function addWordManual(_prev: ActionState, form: FormData): Promise<ActionState> {
   await requireAuth();
   const { t } = getT();
-  const german = str(form, "german").slice(0, 200);
-  const meaning = str(form, "meaning").slice(0, 300);
-  if (!german || !meaning) return { error: t("vocab.needBoth") };
-  if (!addVocab(german, meaning)) return { error: t("vocab.exists", { word: german }) };
+  const german = str(form, "german");
+  const english = str(form, "english");
+  if (!german || !english) return { error: t("vocab.needBoth") };
+  const added = addWord({
+    german,
+    english,
+    arabic: str(form, "arabic"),
+    alternatives: splitAlternatives(str(form, "alternatives")),
+    example: str(form, "example"),
+  });
+  if (!added) return { error: t("vocab.exists", { word: german }) };
   refreshAll();
   return { message: t("vocab.added", { word: german }) };
 }
 
+export interface PreviewCard extends WordData {
+  /** True when this German entry is already in the list. */
+  exists: boolean;
+}
+
+export interface GenerateState {
+  error?: string;
+  cards?: PreviewCard[];
+  /** Changes with every generation, so the preview list resets. */
+  batch?: number;
+}
+
+/** Asks the AI for cards. Nothing is saved: the cards come back as a preview to check and choose from. */
+export async function generateVocab(_prev: GenerateState, form: FormData): Promise<GenerateState> {
+  await requireAuth();
+  const { t } = getT();
+  const source = str(form, "source") as CardSource;
+  const focus = str(form, "focus") as CardFocus;
+  if (!CARD_SOURCES.includes(source)) return { error: "Unknown source." };
+  if (!hasApiKey()) return { error: NO_KEY };
+
+  let input = str(form, "input").slice(0, 3000);
+  let count = Number(str(form, "count")) || 10;
+  if (source === "texts") {
+    input = getWritings(8)
+      .map((w) => w.corrected)
+      .join("\n\n")
+      .slice(0, 6000);
+    if (!input) return { error: t("vocab.noTexts") };
+  } else if (!input) {
+    return { error: t(source === "topic" ? "vocab.needTopic" : "vocab.needWords") };
+  }
+  if (source === "words") count = input.split("\n").filter((l) => l.trim()).length;
+
+  try {
+    const existing = existingGerman();
+    const have = new Set(existing.map((g) => g.toLowerCase()));
+    const cards = await generateCards({
+      source,
+      input,
+      count,
+      focus: CARD_FOCUS.includes(focus) ? focus : "all",
+      existing,
+    });
+    return { cards: cards.map((c) => ({ ...c, exists: have.has(c.german.trim().toLowerCase()) })), batch: Date.now() };
+  } catch (error) {
+    return aiFailure(error);
+  }
+}
+
+/** Saves the cards chosen in the preview. */
+export async function saveCards(cards: WordData[], source: string): Promise<{ added: number; skipped: number }> {
+  await requireAuth();
+  const label = (CARD_SOURCES as readonly string[]).includes(source) ? source : "manual";
+  let added = 0;
+  const list = Array.isArray(cards) ? cards.slice(0, 60) : [];
+  for (const c of list) {
+    if (c && typeof c.german === "string" && typeof c.english === "string" && addWord(c, label)) added++;
+  }
+  refreshAll();
+  return { added, skipped: list.length - added };
+}
+
+export async function editWord(id: number, word: NewWord): Promise<{ error?: string }> {
+  await requireAuth();
+  const { t } = getT();
+  const result = updateWord(id, {
+    german: String(word?.german ?? ""),
+    english: String(word?.english ?? ""),
+    arabic: String(word?.arabic ?? ""),
+    plural: String(word?.plural ?? ""),
+    example: String(word?.example ?? ""),
+    alternatives: Array.isArray(word?.alternatives) ? word.alternatives.map(String) : [],
+  });
+  if (result === "invalid") return { error: t("vocab.needBoth") };
+  if (result === "exists") return { error: t("vocab.exists", { word: String(word.german) }) };
+  refreshAll();
+  return {};
+}
+
 export async function removeWord(id: number) {
   await requireAuth();
-  deleteVocab(id);
+  deleteWord(id);
   refreshAll();
 }
 
-export async function gradeCard(id: number, grade: Grade) {
+export async function gradeCard(vocabId: number, direction: Direction, grade: Grade) {
   await requireAuth();
-  if (!GRADES.includes(grade)) return;
-  reviewVocab(id, grade);
+  if (!GRADES.includes(grade) || !DIRECTIONS.includes(direction)) return;
+  reviewCard(vocabId, direction, grade);
   // No refresh here: the review screen keeps its own queue and refreshes when the session ends.
 }
 

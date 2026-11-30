@@ -197,6 +197,30 @@ select { max-width: 100%; }
 .grade.ok { border-color: var(--ok); color: var(--ok); }
 @media (max-width: 480px) { .grade-row { grid-template-columns: repeat(2, 1fr); } }
 
+.flashcard { border: 2px solid transparent; touch-action: pan-y; animation: card-in 0.22s ease-out; }
+.flashcard.is-correct { border-color: var(--ok); }
+.flashcard.is-almost { border-color: var(--warn); }
+.flashcard.is-wrong { border-color: var(--bad); }
+@keyframes card-in { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .flashcard { animation: none; } }
+.flash-arabic { font-size: 1.7rem; line-height: 1.6; font-family: "Noto Naskh Arabic", "Geeza Pro", "Segoe UI", Tahoma, sans-serif; }
+.flash-example { font-style: italic; color: var(--muted); }
+.speak { font-size: 1.1rem; margin-left: 6px; vertical-align: middle; }
+input.answer { width: 100%; font-size: 1.15rem; padding: 10px 12px; text-align: center; }
+.warn-box { background: color-mix(in srgb, var(--warn) 14%, transparent); color: var(--warn); padding: 10px 14px; border-radius: 8px; }
+.preview-list { display: flex; flex-direction: column; gap: 8px; max-height: 460px; overflow-y: auto; }
+.preview-row { display: flex; gap: 10px; align-items: flex-start; padding: 8px; border: 1px solid var(--border); border-radius: 8px; }
+.preview-row.off { opacity: 0.5; }
+.preview-row > input[type="checkbox"] { margin-top: 10px; width: 18px; height: 18px; flex-shrink: 0; }
+.preview-fields { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.preview-extra { grid-column: 1 / -1; }
+@media (max-width: 560px) { .preview-fields { grid-template-columns: 1fr; } }
+.word-row { display: flex; gap: 8px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.word-row:last-of-type { border-bottom: none; }
+.word-row.editing { flex-direction: column; align-items: stretch; gap: 10px; }
+.word-main { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.word-arabic { margin-inline-start: 10px; font-size: 1.1rem; unicode-bidi: isolate; }
+
 /* ---------- drills and review ---------- */
 .drill-list { margin: 12px 0; padding-left: 22px; display: flex; flex-direction: column; gap: 14px; line-height: 2; }
 input.gap { width: 150px; max-width: 60vw; padding: 3px 8px; margin: 0 4px; border-style: dashed; }

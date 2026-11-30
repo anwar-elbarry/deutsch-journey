@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { AiError, generateStructured, learnerLines, learnerProfile } from "./ai";
+import type { WordData } from "./answers";
 import type { DrillItem, ReviewAction, WeekStats } from "./learning";
 
 // =====================================================================
@@ -55,6 +56,88 @@ export async function generateDrill(
   const items = drill.items.filter((i) => i.sentence.includes("___") && i.answer.trim()).slice(0, DRILL_SIZE);
   if (items.length < 3) throw new AiError("The model returned too few usable exercises. Try again.");
   return { title: drill.title, rule: drill.rule, items };
+}
+
+// =====================================================================
+// Vocabulary cards
+// =====================================================================
+
+/** topic: a topic or lesson title. words: the learner's own word list. texts: the learner's corrected writing. */
+export const CARD_SOURCES = ["topic", "words", "texts"] as const;
+export type CardSource = (typeof CARD_SOURCES)[number];
+
+export const CARD_FOCUS = ["all", "nouns", "verbs", "adjectives", "phrases"] as const;
+export type CardFocus = (typeof CARD_FOCUS)[number];
+
+export const MAX_GENERATED_CARDS = 25;
+
+const CardsSchema = z.object({
+  cards: z.array(
+    z.object({
+      german: z.string().describe("Nouns with der/die/das and a capital letter. Verbs in the infinitive. Phrases as they are said."),
+      plural: z.string().describe("For nouns: the plural with its article, e.g. 'die Steckdosen'. Otherwise an empty string."),
+      english: z.string().describe("The most common English meaning, short, lower case. Verbs start with 'to'."),
+      alternatives: z.array(z.string()).describe("Other English meanings or synonyms that are also correct. 0 to 4 entries."),
+      arabic: z.string().describe("The meaning in Modern Standard Arabic (فصحى), short."),
+      example: z.string().describe("One short German sentence at the learner's level that uses the word."),
+    }),
+  ),
+});
+
+const FOCUS_LINES: Record<CardFocus, string> = {
+  all: "Mix nouns, verbs, adjectives and a few fixed phrases.",
+  nouns: "Choose nouns only.",
+  verbs: "Choose verbs only.",
+  adjectives: "Choose adjectives and adverbs only.",
+  phrases: "Choose fixed phrases and short everyday expressions only.",
+};
+
+export async function generateCards(opts: {
+  source: CardSource;
+  /** The topic, the word list, or the corrected texts, depending on the source. */
+  input: string;
+  count: number;
+  focus: CardFocus;
+  /** German entries the learner already has. */
+  existing: string[];
+}): Promise<WordData[]> {
+  const profile = learnerProfile();
+  const count = Math.max(1, Math.min(MAX_GENERATED_CARDS, Math.round(opts.count)));
+  const task: Record<CardSource, string[]> = {
+    topic: [
+      `The learner names a topic or a course lesson. Choose the ${count} most useful German words for it at level ${profile.level}.`,
+      "If it names a lesson of a course (for example DW Nicos Weg) that you don't know word for word, choose the core vocabulary such a lesson normally teaches.",
+      FOCUS_LINES[opts.focus],
+    ],
+    words: [
+      "The learner gives a list of words, one per line. Make exactly one card for each line and add no other words.",
+      "A line may be written in German, English, French or Arabic, and may contain spelling mistakes. The card's German entry is the correct German word.",
+    ],
+    texts: [
+      `The learner gives texts they wrote, already corrected. Pick the ${count} most useful words or phrases from them to learn at level ${profile.level}.`,
+      FOCUS_LINES[opts.focus],
+    ],
+  };
+  const system = [
+    "You create German vocabulary flashcards. Each card is tested in two directions: German to English, and English plus Arabic to German.",
+    `The learner is a 21-year-old Moroccan around level ${profile.level}, preparing for the Goethe exams and an Ausbildung as an electrician in Germany.`,
+    ...task[opts.source],
+    "Every noun has its article and its plural. Reflexive verbs start with 'sich'.",
+    "English: one short main meaning the learner would type; put other correct meanings in alternatives.",
+    "Arabic: Modern Standard Arabic only, no dialect, no transliteration.",
+    "No duplicates, and nothing from the list of words the learner already has.",
+  ].join("\n");
+
+  const user = [
+    opts.source === "topic" ? `Topic or lesson: ${opts.input}` : opts.source === "words" ? `My words:\n${opts.input}` : `My corrected texts:\n${opts.input}`,
+    "",
+    opts.existing.length > 0 ? `Words I already have:\n${opts.existing.slice(0, 400).join(", ")}` : "I have no words yet.",
+  ].join("\n");
+
+  const result = await generateStructured({ schema: CardsSchema, name: "vocabulary_cards", system, user });
+  const cards = result.cards.filter((c) => c.german.trim() && c.english.trim()).slice(0, MAX_GENERATED_CARDS + 5);
+  if (cards.length === 0) throw new AiError("The model returned no usable cards. Try again.");
+  return cards;
 }
 
 // =====================================================================

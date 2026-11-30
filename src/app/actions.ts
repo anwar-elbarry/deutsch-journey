@@ -11,6 +11,7 @@ import { checkKey, listModels, type KeyCheck } from "@/lib/openrouter";
 import { getT } from "@/lib/lang";
 import { deleteSetting, getSettings, setSetting } from "@/lib/queries";
 import { DEFAULT_SETTINGS, STUDY_CATEGORIES } from "@/lib/seed";
+import { addWord } from "@/lib/vocab";
 
 const CATEGORY_KEYS = new Set<string>(STUDY_CATEGORIES.map((c) => c.key));
 const TASK_CATEGORIES = new Set(["german", "electrical", "applications", "visa"]);
@@ -266,8 +267,7 @@ export async function submitWriting(_prev: CorrectState, form: FormData): Promis
       "INSERT INTO mistakes (writing_id, category, original, correction, explanation) VALUES (?, ?, ?, ?, ?)",
     );
     for (const e of c.errors) insM.run(writingId, e.category, e.original, e.correction, e.explanation);
-    const insV = db.prepare("INSERT OR IGNORE INTO vocab (german, meaning, writing_id) VALUES (?, ?, ?)");
-    for (const w of c.new_words.slice(0, 5)) insV.run(w.german, w.meaning, writingId);
+    for (const w of c.new_words.slice(0, 5)) addWord(w, "correction", writingId);
     refreshAll();
     return { writingId };
   } catch (error) {

@@ -89,6 +89,18 @@ CREATE TABLE IF NOT EXISTS vocab_reviews (
   grade TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_vocab_reviews_date ON vocab_reviews(date);
+-- Each word has two cards with their own schedule: German → English, and English + Arabic → German.
+CREATE TABLE IF NOT EXISTS vocab_cards (
+  vocab_id INTEGER NOT NULL REFERENCES vocab(id) ON DELETE CASCADE,
+  direction TEXT NOT NULL CHECK (direction IN ('de_en', 'en_de')),
+  due_date TEXT,
+  interval_days INTEGER NOT NULL DEFAULT 0,
+  ease REAL NOT NULL DEFAULT 2.5,
+  reps INTEGER NOT NULL DEFAULT 0,
+  lapses INTEGER NOT NULL DEFAULT 0,
+  last_reviewed TEXT,
+  PRIMARY KEY (vocab_id, direction)
+);
 CREATE TABLE IF NOT EXISTS drills (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -122,6 +134,13 @@ const ADDED_COLUMNS: { table: string; column: string; definition: string }[] = [
   { table: "vocab", column: "reps", definition: "INTEGER NOT NULL DEFAULT 0" },
   { table: "vocab", column: "lapses", definition: "INTEGER NOT NULL DEFAULT 0" },
   { table: "vocab", column: "last_reviewed", definition: "TEXT" },
+  // Word details for the typed flashcards. `meaning` holds the main English meaning.
+  { table: "vocab", column: "alternatives_json", definition: "TEXT NOT NULL DEFAULT '[]'" },
+  { table: "vocab", column: "arabic", definition: "TEXT NOT NULL DEFAULT ''" },
+  { table: "vocab", column: "plural", definition: "TEXT NOT NULL DEFAULT ''" },
+  { table: "vocab", column: "example", definition: "TEXT NOT NULL DEFAULT ''" },
+  { table: "vocab", column: "source", definition: "TEXT NOT NULL DEFAULT 'manual'" },
+  { table: "vocab_reviews", column: "direction", definition: "TEXT NOT NULL DEFAULT 'de_en'" },
 ];
 
 function migrate(db: DatabaseSync) {
@@ -129,6 +148,12 @@ function migrate(db: DatabaseSync) {
     const columns = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
     if (!columns.some((c) => c.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
   }
+  // Words saved before the two-card model get their cards here. The old schedule moves to the German → English card.
+  db.exec(`
+    INSERT OR IGNORE INTO vocab_cards (vocab_id, direction, due_date, interval_days, ease, reps, lapses, last_reviewed)
+      SELECT id, 'de_en', due_date, interval_days, ease, reps, lapses, last_reviewed FROM vocab;
+    INSERT OR IGNORE INTO vocab_cards (vocab_id, direction) SELECT id, 'en_de' FROM vocab;
+  `);
 }
 
 function seed(db: DatabaseSync) {

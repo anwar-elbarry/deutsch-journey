@@ -3,93 +3,189 @@
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { logSession } from "@/app/actions";
 import { finishVocabSession, gradeCard } from "@/app/learning-actions";
-import type { VocabCard } from "@/lib/learning";
-import { GRADES, intervalLabel, schedule, type Grade } from "@/lib/srs";
+import { checkAnswer, type Direction, type Reason, type Verdict } from "@/lib/answers";
+import type { MessageKey } from "@/lib/i18n";
+import { schedule, type Grade } from "@/lib/srs";
+import type { StudyCard } from "@/lib/vocab";
 import { useT } from "./LangProvider";
 
-const GRADE_KEYS = { again: "vocab.again", hard: "vocab.hard", good: "vocab.good", easy: "vocab.easy" } as const;
-const GRADE_CLASS = { again: "bad", hard: "warn", good: "ok", easy: "ok" } as const;
+type Mode = "both" | Direction;
+const MODES: { value: Mode; key: MessageKey }[] = [
+  { value: "both", key: "vocab.modeBoth" },
+  { value: "de_en", key: "vocab.modeDeEn" },
+  { value: "en_de", key: "vocab.modeEnDe" },
+];
+const MODE_STORAGE = "dj-vocab-mode";
+const UMLAUTS = ["ä", "ö", "ü", "ß", "Ä", "Ö", "Ü"];
+const REASON_KEYS: Record<Reason, MessageKey> = {
+  typo: "vocab.reasonTypo",
+  capital: "vocab.reasonCapital",
+  umlaut: "vocab.reasonUmlaut",
+  article: "vocab.reasonArticle",
+  noArticle: "vocab.reasonNoArticle",
+};
+const GRADE_FOR: Record<Verdict["result"], Grade> = { correct: "good", almost: "hard", wrong: "again" };
+const SWIPE_DISTANCE = 70;
 
-export default function VocabReview({ cards }: { cards: VocabCard[] }) {
+function speak(text: string) {
+  try {
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = "de-DE";
+    u.rate = 0.9;
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(u);
+  } catch {
+    /* speech is not available in this browser */
+  }
+}
+
+export default function VocabReview({ cards }: { cards: StudyCard[] }) {
   const { t } = useT();
-  const [queue, setQueue] = useState<VocabCard[] | null>(null); // null = no session running
-  const [revealed, setRevealed] = useState(false);
-  const [reviewed, setReviewed] = useState(0);
-  const [finishedCount, setFinishedCount] = useState<number | null>(null);
+  const [mode, setMode] = useState<Mode>("both");
+  const [queue, setQueue] = useState<StudyCard[] | null>(null); // null = no session running
+  const [input, setInput] = useState("");
+  const [verdict, setVerdict] = useState<Verdict | null>(null); // null = still answering
+  const [score, setScore] = useState({ reviewed: 0, correct: 0 });
+  const [finished, setFinished] = useState<{ reviewed: number; correct: number } | null>(null);
+  const [dragX, setDragX] = useState(0);
+  const [canSpeak, setCanSpeak] = useState(false);
   const [, startTransition] = useTransition();
   const startedAt = useRef(0);
+  const touchStart = useRef<number | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const nextRef = useRef<HTMLButtonElement>(null);
 
+  useEffect(() => {
+    setCanSpeak("speechSynthesis" in window);
+    try {
+      const saved = localStorage.getItem(MODE_STORAGE);
+      if (saved === "de_en" || saved === "en_de" || saved === "both") setMode(saved);
+    } catch {
+      /* storage unavailable: the default direction is used */
+    }
+  }, []);
+
+  const chooseMode = (m: Mode) => {
+    setMode(m);
+    try {
+      localStorage.setItem(MODE_STORAGE, m);
+    } catch {
+      /* not saved, still works for this visit */
+    }
+  };
+
+  const available = mode === "both" ? cards : cards.filter((c) => c.direction === mode);
   const current = queue?.[0];
 
+  // Put the cursor where the next key press is expected.
+  useEffect(() => {
+    if (!current) return;
+    if (verdict) nextRef.current?.focus();
+    else inputRef.current?.focus();
+  }, [current, verdict]);
+
   const finish = useCallback(
-    (count: number) => {
+    (result: { reviewed: number; correct: number }) => {
       setQueue(null);
-      setRevealed(false);
-      setFinishedCount(count);
+      setVerdict(null);
+      setInput("");
+      setFinished(result);
       const minutes = Math.round((Date.now() - startedAt.current) / 6000) / 10;
       startTransition(async () => {
-        if (count > 0 && minutes >= 1) await logSession("anki", minutes, "Vokabeltrainer");
+        if (result.reviewed > 0 && minutes >= 1) await logSession("anki", minutes, "Vokabeltrainer");
         await finishVocabSession();
       });
     },
     [startTransition],
   );
 
-  const grade = useCallback(
-    (g: Grade) => {
-      if (!queue || !current || !revealed) return;
+  /** Records the grade for the current card and moves to the next one. */
+  const commit = useCallback(
+    (grade: Grade) => {
+      if (!queue || !current) return;
+      startTransition(() => gradeCard(current.vocab_id, current.direction, grade));
       const next = schedule(
         { interval: current.interval_days, ease: current.ease, reps: current.reps, lapses: current.lapses },
-        g,
+        grade,
       );
-      startTransition(() => gradeCard(current.id, g));
       const rest = queue.slice(1);
-      // A card graded "again" comes back at the end of this session.
-      const updated = { ...current, interval_days: next.interval, ease: next.ease, reps: next.reps, lapses: next.lapses };
-      const nextQueue = g === "again" ? [...rest, updated] : rest;
-      const count = reviewed + 1;
-      setReviewed(count);
-      setRevealed(false);
-      if (nextQueue.length === 0) finish(count);
+      // A card answered wrongly comes back at the end of this session.
+      const again = { ...current, interval_days: next.interval, ease: next.ease, reps: next.reps, lapses: next.lapses };
+      const nextQueue = grade === "again" ? [...rest, again] : rest;
+      const result = { reviewed: score.reviewed + 1, correct: score.correct + (grade === "again" ? 0 : 1) };
+      setScore(result);
+      setInput("");
+      setVerdict(null);
+      setDragX(0);
+      if (nextQueue.length === 0) finish(result);
       else setQueue(nextQueue);
     },
-    [queue, current, revealed, reviewed, finish, startTransition],
+    [queue, current, score, finish, startTransition],
   );
 
+  const check = (answer: string) => {
+    if (!current || verdict) return;
+    setInput(answer);
+    setVerdict(checkAnswer(current.direction, current, answer));
+  };
+
+  // Right arrow moves on once the answer is shown. Enter works through the focused "next" button.
   useEffect(() => {
-    if (!queue) return;
+    if (!current || !verdict) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
-      if (e.key === " " || e.key === "Enter") {
-        e.preventDefault();
-        setRevealed(true);
-      } else if (revealed && ["1", "2", "3", "4"].includes(e.key)) {
-        grade(GRADES[Number(e.key) - 1]);
-      }
+      if (e.key === "ArrowRight") commit(GRADE_FOR[verdict.result]);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [queue, revealed, grade]);
+  }, [current, verdict, commit]);
 
   const start = () => {
     startedAt.current = Date.now();
-    setReviewed(0);
-    setFinishedCount(null);
-    setRevealed(false);
-    setQueue(cards);
+    setScore({ reviewed: 0, correct: 0 });
+    setFinished(null);
+    setVerdict(null);
+    setInput("");
+    setQueue(available);
   };
 
+  const insert = (ch: string) => {
+    const el = inputRef.current;
+    if (!el) return;
+    const from = el.selectionStart ?? input.length;
+    const to = el.selectionEnd ?? input.length;
+    setInput(input.slice(0, from) + ch + input.slice(to));
+    requestAnimationFrame(() => {
+      el.focus();
+      el.setSelectionRange(from + ch.length, from + ch.length);
+    });
+  };
+
+  // ---------- no session running ----------
   if (!queue || !current) {
     return (
       <div className="card">
         <h2>{t("vocab.session")}</h2>
-        {finishedCount !== null && finishedCount > 0 && <div className="ok-box">{t("vocab.finished", { n: finishedCount })}</div>}
-        {cards.length === 0 ? (
+        {finished && finished.reviewed > 0 && (
+          <div className="ok-box" style={{ marginBottom: 12 }}>
+            {t("vocab.finishedScore", { n: finished.reviewed, correct: finished.correct })}
+          </div>
+        )}
+        <div className="small muted" style={{ marginBottom: 6 }}>
+          {t("vocab.mode")}
+        </div>
+        <div className="chips">
+          {MODES.map((m) => (
+            <button key={m.value} className={`chip ${mode === m.value ? "on" : ""}`} onClick={() => chooseMode(m.value)}>
+              {t(m.key)}
+            </button>
+          ))}
+        </div>
+        {available.length === 0 ? (
           <p className="muted mt">{t("vocab.nothingDue")}</p>
         ) : (
           <div className="mt">
             <button className="primary" onClick={start}>
-              {t("vocab.start", { n: cards.length })}
+              {t("vocab.start", { n: available.length })}
             </button>
           </div>
         )}
@@ -97,48 +193,158 @@ export default function VocabReview({ cards }: { cards: VocabCard[] }) {
     );
   }
 
-  const state = { interval: current.interval_days, ease: current.ease, reps: current.reps, lapses: current.lapses };
+  // ---------- session ----------
+  const toGerman = current.direction === "en_de";
+  const defaultGrade = verdict ? GRADE_FOR[verdict.result] : "again";
+  const swipe = verdict
+    ? {
+        onTouchStart: (e: React.TouchEvent) => {
+          touchStart.current = e.touches[0].clientX;
+        },
+        onTouchMove: (e: React.TouchEvent) => {
+          if (touchStart.current !== null) setDragX(e.touches[0].clientX - touchStart.current);
+        },
+        onTouchEnd: () => {
+          touchStart.current = null;
+          if (Math.abs(dragX) > SWIPE_DISTANCE) commit(defaultGrade);
+          else setDragX(0);
+        },
+      }
+    : {};
 
   return (
     <div className="card">
       <div className="row between">
-        <h2>{t("vocab.session")}</h2>
+        <span className="badge gold">{t(toGerman ? "vocab.modeEnDe" : "vocab.modeDeEn")}</span>
         <span className="row small muted">
           {t("vocab.left", { n: queue.length })}
-          <button className="ghost small" onClick={() => finish(reviewed)}>
+          <button className="ghost small" onClick={() => finish(score)}>
             {t("vocab.end")}
           </button>
         </span>
       </div>
 
-      <div className="flashcard">
-        <div className="flash-front" lang="de">
-          {current.german}
-        </div>
-        {revealed ? (
-          <div className="flash-back">{current.meaning}</div>
-        ) : (
-          <button className="primary" onClick={() => setRevealed(true)}>
-            {t("vocab.show")}
-          </button>
+      <div
+        key={`${current.vocab_id}-${current.direction}-${score.reviewed}`}
+        className={`flashcard ${verdict ? `is-${verdict.result}` : ""}`}
+        style={dragX ? { transform: `translateX(${dragX}px) rotate(${dragX / 25}deg)`, opacity: 1 - Math.min(0.6, Math.abs(dragX) / 300) } : undefined}
+        {...swipe}
+      >
+        {/* The question. Arabic is shown only when the answer is the German word. */}
+        {!verdict && !toGerman && (
+          <div className="flash-front" lang="de">
+            {current.german}
+            {canSpeak && (
+              <button type="button" className="ghost speak" title={t("vocab.listen")} onClick={() => speak(current.german)}>
+                🔊
+              </button>
+            )}
+          </div>
+        )}
+        {!verdict && toGerman && (
+          <>
+            <div className="flash-front">{current.english}</div>
+            {current.arabic && (
+              <div className="flash-arabic" lang="ar" dir="rtl">
+                {current.arabic}
+              </div>
+            )}
+          </>
+        )}
+
+        {/* The answer: the whole card. */}
+        {verdict && (
+          <>
+            <div className="flash-front" lang="de">
+              {current.german}
+              {canSpeak && (
+                <button type="button" className="ghost speak" title={t("vocab.listen")} onClick={() => speak(current.german)}>
+                  🔊
+                </button>
+              )}
+            </div>
+            {current.plural && <div className="small muted">{t("vocab.pluralIs", { plural: current.plural })}</div>}
+            <div className="flash-back">
+              {current.english}
+              {current.alternatives.length > 0 && <span className="small muted"> · {current.alternatives.join(", ")}</span>}
+            </div>
+            {current.arabic && (
+              <div className="flash-arabic" lang="ar" dir="rtl">
+                {current.arabic}
+              </div>
+            )}
+            {current.example && (
+              <div className="small flash-example" lang="de">
+                {current.example}
+              </div>
+            )}
+          </>
         )}
       </div>
 
-      {revealed && (
-        <div className="grade-row">
-          {GRADES.map((g, i) => (
-            <button key={g} className={`grade ${GRADE_CLASS[g]}`} onClick={() => grade(g)}>
-              <strong>
-                {i + 1} · {t(GRADE_KEYS[g])}
-              </strong>
-              <span className="small">{intervalLabel(schedule(state, g).interval)}</span>
+      {!verdict ? (
+        <form
+          className="stack mt"
+          onSubmit={(e) => {
+            e.preventDefault();
+            check(input);
+          }}
+        >
+          <input
+            ref={inputRef}
+            className="answer"
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            lang={toGerman ? "de" : "en"}
+            placeholder={t(toGerman ? "vocab.typeGerman" : "vocab.typeEnglish")}
+            autoComplete="off"
+            autoCapitalize="off"
+            autoCorrect="off"
+            spellCheck={false}
+            aria-label={t(toGerman ? "vocab.typeGerman" : "vocab.typeEnglish")}
+          />
+          {toGerman && (
+            <div className="chips">
+              {UMLAUTS.map((ch) => (
+                <button key={ch} type="button" className="chip" tabIndex={-1} onClick={() => insert(ch)}>
+                  {ch}
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="row">
+            <button className="primary">{t("vocab.check")}</button>
+            <button type="button" className="ghost" onClick={() => check("")}>
+              {t("vocab.dontKnow")}
             </button>
-          ))}
+          </div>
+        </form>
+      ) : (
+        <div className="stack mt">
+          <div className={verdict.result === "correct" ? "ok-box" : verdict.result === "almost" ? "warn-box" : "error-box"}>
+            <strong>{t(verdict.result === "correct" ? "vocab.correct" : verdict.result === "almost" ? "vocab.almost" : "vocab.wrong")}</strong>
+            {verdict.reason && <> {t(REASON_KEYS[verdict.reason])}</>}
+            {verdict.result !== "correct" && input.trim() && (
+              <div className="small">{t("vocab.yourAnswer", { answer: input.trim() })}</div>
+            )}
+          </div>
+          <div className="row">
+            <button ref={nextRef} className="primary" onClick={() => commit(defaultGrade)}>
+              {t("vocab.nextCard")}
+            </button>
+            {verdict.result !== "correct" ? (
+              <button className="ghost" onClick={() => commit("good")}>
+                {t("vocab.iWasRight")}
+              </button>
+            ) : (
+              <button className="ghost" onClick={() => commit("easy")}>
+                {t("vocab.tooEasy")}
+              </button>
+            )}
+          </div>
+          <p className="small muted">{t("vocab.swipeHint")}</p>
         </div>
       )}
-      <p className="small muted mt" style={{ textAlign: "center" }}>
-        {t("vocab.keys")}
-      </p>
     </div>
   );
 }

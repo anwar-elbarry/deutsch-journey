@@ -235,7 +235,13 @@ const CorrectionSchema = z.object({
     }),
   ),
   new_words: z
-    .array(z.object({ german: z.string().describe("With article for nouns, e.g. 'die Ausbildung'."), meaning: z.string() }))
+    .array(
+      z.object({
+        german: z.string().describe("With article for nouns, e.g. 'die Ausbildung'. Verbs in the infinitive."),
+        english: z.string().describe("Main English meaning, short."),
+        arabic: z.string().describe("Meaning in Modern Standard Arabic, short."),
+      }),
+    )
     .describe("Up to 5 useful words or phrases from the corrected text worth learning."),
 });
 
@@ -245,7 +251,7 @@ export async function correctGerman(opts: { text: string; topic?: string } & Lea
   const system = [
     "You are a patient German teacher correcting short daily writing exercises.",
     ...learnerLines(opts),
-    "Word meanings in new_words are in the same language as the explanations.",
+    "new_words always give the meaning in English and in Modern Standard Arabic, whatever the explanation language.",
     "List every real error once, in the order it appears. Do not flag stylistic choices that are correct.",
     "If the text has no errors, return an empty errors list and say so in the summary.",
     "Keep better_version at most one level above the learner's level.",

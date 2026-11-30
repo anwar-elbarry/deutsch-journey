@@ -1,25 +1,24 @@
 import { requirePage } from "@/lib/auth";
-import { formatDate, today } from "@/lib/dates";
+import { hasApiKey } from "@/lib/ai";
+import { today } from "@/lib/dates";
 import { getT } from "@/lib/lang";
-import { dueCards, getVocabList, vocabStats } from "@/lib/learning";
+import { dueCards, getWords, vocabStats } from "@/lib/vocab";
+import VocabCreate from "@/components/VocabCreate";
 import VocabReview from "@/components/VocabReview";
-import { AddWordForm, DeleteWordButton } from "@/components/VocabForms";
-
-const LIST_LIMIT = 300;
+import WordList from "@/components/WordList";
 
 export default async function VocabPage() {
   await requirePage();
-  const { t, lang } = getT();
+  const { t } = getT();
   const stats = vocabStats();
   const cards = dueCards();
-  const words = getVocabList();
-  const d0 = today();
+  const words = getWords();
 
   const tiles: [string, number][] = [
     [t("vocab.due"), stats.due],
     [t("vocab.new"), stats.fresh],
     [t("vocab.learned"), stats.learned],
-    [t("vocab.total"), stats.total],
+    [t("vocab.words"), stats.words],
   ];
 
   return (
@@ -40,58 +39,20 @@ export default async function VocabPage() {
 
       <div className="grid grid-2 mt">
         <VocabReview cards={cards} />
-        <div className="card">
-          <h2>{t("vocab.addTitle")}</h2>
-          <AddWordForm />
-          <p className="small muted mt">
-            {t("vocab.reviewedToday")}: {stats.reviewedToday}
-          </p>
-        </div>
+        <VocabCreate hasKey={hasApiKey()} />
       </div>
 
       <div className="card mt">
-        <div className="row between">
+        <div className="row between" style={{ marginBottom: 8 }}>
           <h2>{t("vocab.list", { n: words.length })}</h2>
-          <a className="btn" href="/api/vocab" download>
-            {t("write.download")}
-          </a>
+          <span className="row small muted">
+            {t("vocab.reviewedToday")}: {stats.reviewedToday}
+            <a className="btn" href="/api/vocab" download>
+              {t("write.download")}
+            </a>
+          </span>
         </div>
-        {words.length === 0 ? (
-          <p className="small muted">{t("vocab.empty")}</p>
-        ) : (
-          <table>
-            <thead>
-              <tr>
-                <th>{t("vocab.german")}</th>
-                <th>{t("vocab.meaning")}</th>
-                <th>{t("vocab.next")}</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {words.slice(0, LIST_LIMIT).map((w) => (
-                <tr key={w.id}>
-                  <td lang="de">
-                    <strong>{w.german}</strong>
-                  </td>
-                  <td>{w.meaning}</td>
-                  <td className="small">
-                    {w.due_date === null ? (
-                      <span className="badge gold">{t("vocab.statusNew")}</span>
-                    ) : w.due_date <= d0 ? (
-                      <span className="badge bad">{t("vocab.due")}</span>
-                    ) : (
-                      <span className="muted">{formatDate(w.due_date, lang)}</span>
-                    )}
-                  </td>
-                  <td style={{ width: 30 }}>
-                    <DeleteWordButton id={w.id} word={w.german} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
+        <WordList words={words} today={today()} />
       </div>
     </>
   );

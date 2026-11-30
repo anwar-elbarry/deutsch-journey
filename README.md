@@ -10,7 +10,11 @@ A personal web app to plan and track my path from German A1 to an Ausbildung in 
 - **Timer:** Pomodoro (25/5) or stopwatch by category (Nicos Weg, grammar, Anki, writing, listening, speaking, maths, IT…), plus manual entries.
 - **Aufgaben (tasks):** the full plan (7 phases, 44 tasks and checkpoints from Dec 2026 to Aug 2028), with your own tasks on top.
 - **Schreiben (writing):** write a short German text, get it corrected by an AI model (Claude via OpenRouter by default) with explanations, a CEFR estimate and a more natural version. Mistakes are tracked by type (articles, cases, word order…) and new words are collected into an Anki-ready CSV.
-- **Vokabeln (vocabulary trainer):** flashcards with spaced repetition (a simplified SM-2 schedule, like Anki). Words from your corrections are added automatically, you can add your own, and each review is graded Again / Hard / Good / Easy. Keyboard: space to show the answer, 1–4 to grade.
+- **Vokabeln (vocabulary trainer):** typed flashcards in two directions, each with its own spaced-repetition schedule (a simplified SM-2, like Anki):
+  - German shown → type the English meaning;
+  - English + Arabic shown → type the German word, with the article for nouns.
+
+  The app checks the answer itself: a small typo counts as "almost", a missing or wrong article is wrong, and "I was right" overrides the result. Cards come from four sources you choose between: a topic or lesson title, your own word list (in any language), your corrected texts, or by hand. AI suggestions arrive as a preview where you tick, edit and save only what you want. Swipe, Enter or → moves to the next card; German words can be read aloud by the browser.
 - **Übungen (mistake drills):** pick a mistake type (your most frequent one is preselected) and the AI writes ten gap-fill sentences around the mistakes you actually made. Answers are checked by the app, with the rule and an explanation for each item.
 - **Rückblick (weekly review):** your last seven days in numbers (study time against the weekly target, Nicos Weg lessons, tasks, texts, vocabulary reviews, drill scores, top mistakes). An AI coach turns them into a short summary and three concrete actions, each of which becomes a task with one click.
 - **Einstellungen (settings):** exam dates, daily goal, Nicos Weg target, level and explanation language. The OpenRouter API key and the AI model are also set here: the key is checked with OpenRouter before it's saved, and the model is picked from OpenRouter's live list with prices.

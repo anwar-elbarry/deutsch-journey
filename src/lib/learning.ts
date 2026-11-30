@@ -2,102 +2,10 @@ import "server-only";
 import { getDb } from "./db";
 import { addDays, daysBetween, today } from "./dates";
 import { minutesByCategory, minutesByDay, mistakeStats, nextCheckpoint, nicosStats, num, streak } from "./queries";
-import { schedule, type Grade } from "./srs";
 
 // Database rows are copied into plain objects so they can be passed to client components.
 function plain<T>(rows: unknown[]): T[] {
   return rows.map((r) => ({ ...(r as object) })) as T[];
-}
-
-// =====================================================================
-// Vocabulary trainer
-// =====================================================================
-
-export interface VocabCard {
-  id: number;
-  german: string;
-  meaning: string;
-  due_date: string | null;
-  interval_days: number;
-  ease: number;
-  reps: number;
-  lapses: number;
-  last_reviewed: string | null;
-  created_at: string;
-}
-
-/** New cards introduced per day, so a big backlog doesn't arrive all at once. */
-export const NEW_CARDS_PER_DAY = 20;
-const SESSION_LIMIT = 60;
-
-export function getVocabList(): VocabCard[] {
-  return plain<VocabCard>(getDb().prepare("SELECT * FROM vocab ORDER BY id DESC").all());
-}
-
-export interface VocabStats {
-  total: number;
-  due: number;
-  fresh: number;
-  learned: number;
-  reviewedToday: number;
-}
-
-export function vocabStats(): VocabStats {
-  const db = getDb();
-  const d0 = today();
-  const one = (sql: string, ...args: (string | number)[]) => (db.prepare(sql).get(...args) as { n: number }).n;
-  return {
-    total: one("SELECT COUNT(*) AS n FROM vocab"),
-    due: one("SELECT COUNT(*) AS n FROM vocab WHERE due_date IS NOT NULL AND due_date <= ?", d0),
-    fresh: one("SELECT COUNT(*) AS n FROM vocab WHERE due_date IS NULL"),
-    learned: one("SELECT COUNT(*) AS n FROM vocab WHERE interval_days >= 21"),
-    reviewedToday: one("SELECT COUNT(*) AS n FROM vocab_reviews WHERE date = ?", d0),
-  };
-}
-
-/** Cards for today's session: reviews that are due first, then new cards up to the daily limit. */
-export function dueCards(): VocabCard[] {
-  const db = getDb();
-  const d0 = today();
-  const due = plain<VocabCard>(
-    db
-      .prepare("SELECT * FROM vocab WHERE due_date IS NOT NULL AND due_date <= ? ORDER BY due_date, id LIMIT ?")
-      .all(d0, SESSION_LIMIT),
-  );
-  const introducedToday = (
-    db
-      .prepare(
-        "SELECT COUNT(*) AS n FROM (SELECT vocab_id FROM vocab_reviews GROUP BY vocab_id HAVING MIN(date) = ?)",
-      )
-      .get(d0) as { n: number }
-  ).n;
-  const room = Math.max(0, Math.min(NEW_CARDS_PER_DAY - introducedToday, SESSION_LIMIT - due.length));
-  const fresh = plain<VocabCard>(db.prepare("SELECT * FROM vocab WHERE due_date IS NULL ORDER BY id LIMIT ?").all(room));
-  return [...due, ...fresh];
-}
-
-export function addVocab(german: string, meaning: string): boolean {
-  const res = getDb().prepare("INSERT OR IGNORE INTO vocab (german, meaning) VALUES (?, ?)").run(german, meaning);
-  return Number(res.changes) > 0;
-}
-
-export function deleteVocab(id: number): void {
-  getDb().prepare("DELETE FROM vocab WHERE id = ?").run(id);
-}
-
-export function reviewVocab(id: number, grade: Grade): void {
-  const db = getDb();
-  const card = db.prepare("SELECT * FROM vocab WHERE id = ?").get(id) as unknown as VocabCard | undefined;
-  if (!card) return;
-  const d0 = today();
-  const next = schedule(
-    { interval: card.interval_days, ease: card.ease, reps: card.reps, lapses: card.lapses },
-    grade,
-  );
-  db.prepare(
-    "UPDATE vocab SET interval_days = ?, ease = ?, reps = ?, lapses = ?, due_date = ?, last_reviewed = ? WHERE id = ?",
-  ).run(next.interval, next.ease, next.reps, next.lapses, addDays(d0, next.interval), d0, id);
-  db.prepare("INSERT INTO vocab_reviews (vocab_id, date, grade) VALUES (?, ?, ?)").run(id, d0, grade);
 }
 
 // =====================================================================
@@ -269,7 +177,7 @@ export function weekStats(settings: Record<string, string>): WeekStats {
     mistakes: mistakeStats(7),
     vocabReviews: one("SELECT COUNT(*) AS n FROM vocab_reviews WHERE date BETWEEN ? AND ?", from, to),
     vocabAdded: one("SELECT COUNT(*) AS n FROM vocab WHERE date(created_at) BETWEEN ? AND ?", from, to),
-    vocabDue: one("SELECT COUNT(*) AS n FROM vocab WHERE due_date IS NULL OR due_date <= ?", to),
+    vocabDue: one("SELECT COUNT(*) AS n FROM vocab_cards WHERE due_date IS NULL OR due_date <= ?", to),
     drillsDone: drill.n,
     drillAverage: drill.avg === null ? null : Math.round(drill.avg),
     daysToB1: daysBetween(to, settings.b1_exam_date || to),
