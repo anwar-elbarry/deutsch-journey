@@ -146,10 +146,12 @@ export interface PlanBlock {
   until: string | null;
 }
 
-export const PLAN_VERSION = "2";
+export const PLAN_VERSION = "3";
 
 const P1_END = "2027-02-28"; // A1 → A2
 const P2_START = "2027-03-01"; // B1 exam preparation
+const NICOS_END = "2027-03-14"; // 15 lessons a week finishes A1–B1 around mid-March
+const B2_GRAMMAR_START = "2027-03-15";
 const P2_END = "2027-05-04"; // Goethe B1 exam session 3–4 May 2027
 const P3_START = "2027-05-05"; // B2
 const P3_MOCKS_BEFORE = "2027-06-30";
@@ -163,7 +165,9 @@ export const PLAN_BLOCKS: PlanBlock[] = [
   { minutes: 20, activity: "Vokabeln (Wiederholung)", detail: "Due cards in both directions, first thing in the morning.", category: "anki", days: EVERY_DAY, from: null, until: null },
 
   // Phase 1: December – February (A1 → A2), about 27 h a week
-  { minutes: 70, activity: "Nicos Weg + Grammatik", detail: "2 lessons, then the rule explained and mixed exercises.", category: "nicos", days: MON_SAT, from: null, until: P1_END },
+  // 15 lessons a week: 3 on Mon/Wed/Fri, 2 on Tue/Thu/Sat (about 35 min per lesson with exercises)
+  { minutes: 105, activity: "Nicos Weg + Grammatik", detail: "3 lessons (finish every exercise, aim ≥ 80%), then the rule and mixed exercises.", category: "nicos", days: "135", from: null, until: P1_END },
+  { minutes: 70, activity: "Nicos Weg + Grammatik", detail: "2 lessons (finish every exercise, aim ≥ 80%), then the rule and mixed exercises.", category: "nicos", days: "246", from: null, until: P1_END },
   { minutes: 30, activity: "Schreiben", detail: "Timed text (20 min) → AI error list → fix it yourself → rewrite.", category: "schreiben", days: MON_SAT, from: null, until: P1_END },
   { minutes: 80, activity: "Hören & Lesen", detail: "Easy German, Nicos Weg re-watching, graded readers — German you mostly understand.", category: "hoeren", days: MON_SAT, from: null, until: P1_END },
   { minutes: 50, activity: "Tutor", detail: "DaF tutor. Ask them to let you correct yourself before giving the answer.", category: "sprechen", days: "246", from: null, until: P1_END },
@@ -171,12 +175,13 @@ export const PLAN_BLOCKS: PlanBlock[] = [
   { minutes: 20, activity: "Vokabeln (neue Wörter)", detail: "15–20 new words in the evening, before sleep.", category: "anki", days: MON_SAT, from: null, until: P1_END },
 
   // Phase 2: March – 4 May (B1 exam preparation), about 27–28 h a week
-  { minutes: 40, activity: "Nicos Weg + Grammatik", detail: "Finish B1 lessons; repeat the grammar you get wrong in mocks.", category: "nicos", days: MON_SAT, from: P2_START, until: P2_END },
+  { minutes: 70, activity: "Nicos Weg + Grammatik", detail: "Last B1 lessons (2 a day) until the course is finished.", category: "nicos", days: MON_SAT, from: P2_START, until: NICOS_END },
+  { minutes: 40, activity: "Grammatik (B2)", detail: "Start B2 grammar now: passive, Konjunktiv II, relative clauses. Keeps you moving while you do B1 mocks.", category: "grammatik", days: MON_SAT, from: B2_GRAMMAR_START, until: P2_END },
   { minutes: 45, activity: "Schreiben", detail: "Goethe B1 writing tasks under time → AI error list → rewrite.", category: "schreiben", days: MON_FRI, from: P2_START, until: P2_END },
   { minutes: 85, activity: "Hören & Lesen", detail: "B1 level: podcasts, news in easy German, graded readers.", category: "hoeren", days: MON_FRI, from: P2_START, until: P2_END },
   { minutes: 60, activity: "Tutor", detail: "Speaking exam practice: plan together, present a topic, discuss.", category: "sprechen", days: "246", from: P2_START, until: P2_END },
   { minutes: 40, activity: "Sprechen (Shadowing + 4/3/2)", detail: "Shadowing, then a recorded 4/3/2 talk on an exam topic.", category: "sprechen", days: "135", from: P2_START, until: P2_END },
-  { minutes: 60, activity: "Prüfungstraining", detail: "Goethe Modellsatz Lesen or Hören under time. Note your score (aim ≥ 70).", category: "pruefung", days: "3", from: P2_START, until: P2_END },
+  { minutes: 60, activity: "Prüfungstraining", detail: "Goethe Modellsatz Lesen or Hören under time. Note your score (aim ≥ 70).", category: "pruefung", days: "3", from: B2_GRAMMAR_START, until: P2_END },
   { minutes: 150, activity: "Prüfungstraining", detail: "Full timed mock: Lesen + Hören + Schreiben. Replaces today's writing and input.", category: "pruefung", days: "6", from: P2_START, until: P2_END },
   { minutes: 20, activity: "Vokabeln (neue Wörter)", detail: "15–20 new words in the evening, before sleep.", category: "anki", days: MON_SAT, from: P2_START, until: P2_END },
 
