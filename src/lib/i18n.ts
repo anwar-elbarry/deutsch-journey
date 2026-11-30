@@ -224,6 +224,10 @@ const M = {
   "settings.dailyGoal": { de: "Tagesziel Deutsch (minutes)", en: "Daily German goal (minutes)" },
   "settings.streakMin": { de: "Streak: minimum minutes per day", en: "Streak: minimum minutes per day" },
   "settings.nicosTotal": { de: "Nicos Weg: total lessons", en: "Nicos Weg: total lessons" },
+  "settings.nicosBefore": {
+    de: "Nicos Weg: Lektionen schon vor der App fertig",
+    en: "Nicos Weg: lessons finished before using the app",
+  },
   "settings.nicosTarget": { de: "Nicos Weg: finish by", en: "Nicos Weg: finish by" },
   "settings.writing": { de: "Schreiben (writing)", en: "Writing" },
   "settings.level": { de: "Current level", en: "Current level" },

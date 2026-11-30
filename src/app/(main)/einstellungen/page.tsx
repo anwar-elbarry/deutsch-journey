@@ -67,6 +67,10 @@ export default async function SettingsPage() {
               <input type="number" min={1} max={1000} name="nicos_total_lessons" defaultValue={s.nicos_total_lessons} />
             </label>
             <label>
+              {t("settings.nicosBefore")}
+              <input type="number" min={0} max={1000} name="nicos_done_before" defaultValue={s.nicos_done_before ?? "0"} />
+            </label>
+            <label>
               {t("settings.nicosTarget")}
               <input type="date" name="nicos_target_date" defaultValue={s.nicos_target_date} />
             </label>

@@ -241,7 +241,10 @@ export function nicosStats(settings: Record<string, string>): NicosStats {
   const total = num(settings, "nicos_total_lessons", 228);
   const targetDate = settings.nicos_target_date || "2027-03-15";
   const d0 = today();
-  const done = (db.prepare("SELECT COALESCE(SUM(count), 0) AS n FROM lesson_log").get() as { n: number }).n;
+  // Lessons finished before the app was used count towards the total, but not towards the pace.
+  const before = Math.max(0, Math.round(Number(settings.nicos_done_before) || 0));
+  const logged = (db.prepare("SELECT COALESCE(SUM(count), 0) AS n FROM lesson_log").get() as { n: number }).n;
+  const done = before + logged;
   const todayCount = (db.prepare("SELECT COALESCE(SUM(count), 0) AS n FROM lesson_log WHERE date = ?").get(d0) as { n: number }).n;
   const first = (db.prepare("SELECT MIN(date) AS d FROM lesson_log").get() as { d: string | null }).d;
 

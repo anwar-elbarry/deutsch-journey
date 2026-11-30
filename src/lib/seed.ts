@@ -202,6 +202,7 @@ export const DEFAULT_SETTINGS: Record<string, string> = {
   daily_goal_minutes: "300",
   streak_min_minutes: "60",
   nicos_total_lessons: "228",
+  nicos_done_before: "0",
   nicos_target_date: "2027-03-15",
   current_level: "A1",
   explanation_language: "English",
