@@ -20,7 +20,7 @@ const LINKS: { href: string; key: MessageKey }[] = [
 export default function Nav({ logoutButton }: { logoutButton?: React.ReactNode }) {
   const path = usePathname();
   const { t, lang } = useT();
-  // The small hint next to each link shows the word in the other language.
+  // Hovering a link shows the word in the other language.
   const other = makeT(lang === "de" ? "en" : "de");
   return (
     <nav className="nav">
@@ -37,8 +37,14 @@ export default function Nav({ logoutButton }: { logoutButton?: React.ReactNode }
         const label = t(l.key);
         const hint = other(l.key);
         return (
-          <Link key={l.href} href={l.href} className={active ? "active" : ""}>
-            {label} {hint !== label && <small>{hint}</small>}
+          <Link
+            key={l.href}
+            href={l.href}
+            className={active ? "active" : ""}
+            title={hint !== label ? hint : undefined}
+            aria-current={active ? "page" : undefined}
+          >
+            {label}
           </Link>
         );
       })}
