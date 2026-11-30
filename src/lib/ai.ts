@@ -1,6 +1,4 @@
 import "server-only";
-import Anthropic from "@anthropic-ai/sdk";
-import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { getSecret, getSettings } from "./queries";
 
@@ -21,7 +19,8 @@ export const MISTAKE_CATEGORIES = [
 export class AiError extends Error {}
 export { AiError as CorrectionError };
 
-type Provider = "openrouter" | "anthropic";
+/** All AI features go through OpenRouter. */
+type Provider = "openrouter";
 
 export const DEFAULT_OPENROUTER_MODEL = "anthropic/claude-opus-5.5";
 
@@ -38,11 +37,9 @@ export function openRouterModel(): string {
   return getSettings().ai_model || process.env.OPENROUTER_MODEL || DEFAULT_OPENROUTER_MODEL;
 }
 
-/** OpenRouter is used when it has a key; otherwise the Anthropic API is used directly. */
+/** "openrouter" once a key is set in the settings or in OPENROUTER_API_KEY, otherwise null. */
 export function provider(): Provider | null {
-  if (openRouterKey()) return "openrouter";
-  if (process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN) return "anthropic";
-  return null;
+  return openRouterKey() ? "openrouter" : null;
 }
 
 export function hasApiKey(): boolean {
@@ -62,13 +59,13 @@ export function aiStatus(): AiStatus {
   const k = openRouterKey();
   return {
     provider: p,
-    model: p === "anthropic" ? "claude-opus-5-5" : openRouterModel(),
+    model: openRouterModel(),
     keyHint: k ? (k.key.length > 16 ? `${k.key.slice(0, 6)}…${k.key.slice(-4)}` : "••••") : null,
     keySource: k?.source ?? null,
   };
 }
 
-// ---------- one structured request, on whichever provider is configured ----------
+// ---------- one structured request through OpenRouter ----------
 
 interface StructuredRequest<S extends z.ZodType> {
   /** The shape of the answer. Avoid length limits in the schema; state them in the prompt instead. */
@@ -81,9 +78,7 @@ interface StructuredRequest<S extends z.ZodType> {
 
 /** Sends one request and returns an answer that matches `schema`. Throws AiError with a readable message. */
 export async function generateStructured<S extends z.ZodType>(req: StructuredRequest<S>): Promise<z.infer<S>> {
-  const p = provider();
-  if (p === "openrouter") return viaOpenRouter(req);
-  if (p === "anthropic") return viaAnthropic(req);
+  if (provider() === "openrouter") return viaOpenRouter(req);
   throw new AiError("No API key set. Add your OpenRouter key in the settings.");
 }
 
@@ -156,46 +151,6 @@ async function viaOpenRouter<S extends z.ZodType>(req: StructuredRequest<S>): Pr
     throw new AiError("The model's answer did not have the expected format. Try again, or choose another model in the settings.");
   }
   return parsed.data;
-}
-
-// Anthropic API, through the official SDK.
-let client: Anthropic | null = null;
-function getClient(): Anthropic {
-  client ??= new Anthropic();
-  return client;
-}
-
-async function viaAnthropic<S extends z.ZodType>(req: StructuredRequest<S>): Promise<z.infer<S>> {
-  try {
-    const response = await getClient().beta.messages.parse({
-      model: "claude-opus-5-5",
-      max_tokens: 16000,
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
-      output_config: { effort: "medium", format: betaZodOutputFormat(req.schema) },
-      system: req.system,
-      messages: [{ role: "user", content: req.user }],
-    });
-
-    if (response.stop_reason === "refusal") throw new AiError("Claude declined this request. Try again.");
-    if (response.stop_reason === "max_tokens") {
-      throw new AiError("The answer was too long and got cut off. Try again with a shorter text.");
-    }
-    if (!response.parsed_output) throw new AiError("Could not read the answer. Please try again.");
-    return response.parsed_output as z.infer<S>;
-  } catch (error) {
-    if (error instanceof AiError) throw error;
-    if (error instanceof Anthropic.AuthenticationError) {
-      throw new AiError("Invalid API key. Check ANTHROPIC_API_KEY in your .env file.");
-    }
-    if (error instanceof Anthropic.RateLimitError) {
-      throw new AiError("Rate limited by the API. Wait a minute and try again.");
-    }
-    if (error instanceof Anthropic.APIError) {
-      throw new AiError(`API error ${error.status ?? ""}: ${error.message}`);
-    }
-    throw error;
-  }
 }
 
 // ---------- shared prompt pieces ----------

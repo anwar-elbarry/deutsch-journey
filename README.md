@@ -23,7 +23,7 @@ The interface comes in two languages, chosen in the settings: simple German with
 
 ## Stack
 
-Next.js 16 (App Router, server actions) · TypeScript · SQLite via Node's built-in `node:sqlite` (no native dependencies) · AI via OpenRouter (`anthropic/claude-opus-5.5` by default, JSON-schema structured outputs) or the Anthropic TypeScript SDK · plain CSS (light/dark).
+Next.js 16 (App Router, server actions) · TypeScript · SQLite via Node's built-in `node:sqlite` (no native dependencies) · AI via OpenRouter (`anthropic/claude-opus-5.5` by default, JSON-schema structured outputs) · plain CSS (light/dark).
 
 ## Run locally
 
@@ -59,7 +59,6 @@ All optional.
 | `OPENROUTER_API_KEY` | OpenRouter key, used when no key is saved in the settings |
 | `OPENROUTER_MODEL` | Model on OpenRouter, used when no model is chosen in the settings (default `anthropic/claude-opus-5.5`) |
 | `OPENROUTER_BASE_URL` | Another OpenAI-compatible endpoint to send AI requests to (default `https://openrouter.ai/api/v1`) |
-| `ANTHROPIC_API_KEY` | Alternative to OpenRouter: direct Anthropic API key (used only if `OPENROUTER_API_KEY` is empty) |
 | `APP_PASSWORD` | Enables a login screen with this password (leave empty for local use) |
 | `DATABASE_PATH` | SQLite file location (default `./data/app.db`) |
 | `APP_TIME_ZONE` | Time zone for "today" (default `Africa/Casablanca`) |

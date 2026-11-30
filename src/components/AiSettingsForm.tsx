@@ -17,7 +17,6 @@ export default function AiSettingsForm({ status, models, live, recommended }: Pr
   const [state, action, pending] = useActionState<AiSettingsState, FormData>(updateAiSettings, {});
   const { t } = useT();
 
-  const usesOpenRouter = status.provider !== "anthropic";
   const byId = new Map(models.map((m) => [m.id, m]));
   const top = recommended.map((id) => byId.get(id)).filter((m): m is ModelOption => Boolean(m));
   const vendors = new Map<string, ModelOption[]>();
@@ -25,7 +24,7 @@ export default function AiSettingsForm({ status, models, live, recommended }: Pr
     const vendor = m.id.split("/")[0];
     vendors.set(vendor, [...(vendors.get(vendor) ?? []), m]);
   }
-  const currentMissing = usesOpenRouter && !byId.has(status.model);
+  const currentMissing = !byId.has(status.model);
   const option = (m: ModelOption) => (
     <option key={m.id} value={m.id}>
       {m.name} — {m.price}
@@ -37,7 +36,6 @@ export default function AiSettingsForm({ status, models, live, recommended }: Pr
       <div className="row small">
         <span className="muted">{t("ai.status")}</span>
         {status.provider === "openrouter" && <span className="badge ok">OpenRouter · {status.model}</span>}
-        {status.provider === "anthropic" && <span className="badge ok">Anthropic API · {status.model}</span>}
         {status.provider === null && <span className="badge bad">{t("ai.noKey")}</span>}
         {status.keyHint && (
           <span className="muted">
@@ -59,7 +57,7 @@ export default function AiSettingsForm({ status, models, live, recommended }: Pr
         </label>
         <label>
           {t("ai.model")}
-          <select name="model" defaultValue={usesOpenRouter ? status.model : top[0]?.id} key={status.model}>
+          <select name="model" defaultValue={status.model} key={status.model}>
             {currentMissing && (
               <option value={status.model}>
                 {status.model} {t("ai.current")}
