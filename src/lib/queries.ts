@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { getDb, plain } from "./db";
 import { addDays, daysBetween, today } from "./dates";
 import { STUDY_CATEGORIES } from "./seed";
@@ -50,18 +51,24 @@ const GERMAN_KEYS: string[] = STUDY_CATEGORIES.filter((c) => c.german).map((c) =
 // ---------- settings ----------
 const SECRET_KEYS = ["openrouter_api_key"];
 
-/** All settings except secrets (API keys), so this is safe to use anywhere in pages. */
-export async function getSettings(): Promise<Record<string, string>> {
+/**
+ * Every setting row, read once per request: the layouts and the page all need the settings,
+ * and each read would otherwise be another round trip to the database.
+ */
+const allSettings = cache(async (): Promise<Map<string, string>> => {
   const sql = await getDb();
   const rows = await sql<{ key: string; value: string }[]>`SELECT key, value FROM settings`;
-  return Object.fromEntries(rows.filter((r) => !SECRET_KEYS.includes(r.key)).map((r) => [r.key, r.value]));
+  return new Map(rows.map((r) => [r.key, r.value]));
+});
+
+/** All settings except secrets (API keys), so this is safe to use anywhere in pages. */
+export async function getSettings(): Promise<Record<string, string>> {
+  return Object.fromEntries([...(await allSettings())].filter(([key]) => !SECRET_KEYS.includes(key)));
 }
 
 /** Server-side only: never send the returned value to the browser. */
 export async function getSecret(key: string): Promise<string | null> {
-  const sql = await getDb();
-  const [row] = await sql<{ value: string }[]>`SELECT value FROM settings WHERE key = ${key}`;
-  return row?.value || null;
+  return (await allSettings()).get(key) || null;
 }
 
 export async function setSetting(key: string, value: string): Promise<void> {

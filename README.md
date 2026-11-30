@@ -43,7 +43,7 @@ You don't need to create tables: the app creates them, with the plan and the sta
    - `APP_PASSWORD`: a password for the login screen (**required** on a public URL: it also protects the API key saved in the settings)
    - `APP_TIME_ZONE`: optional, default `Africa/Casablanca`
 3. Deploy.
-4. Recommended: in the Vercel project, under **Settings → Functions**, set the function region to the one closest to your Supabase region (for Frankfurt: `fra1`). Every page makes several database queries, so a short distance between the two keeps pages fast.
+4. The functions run in Frankfurt (`fra1`, set in `vercel.json`), next to a Supabase project in *Central EU (Frankfurt)*. If you chose another Supabase region, change `regions` in `vercel.json` to the closest Vercel region: every page makes several database queries, and the distance between the two decides how fast pages load.
 
 Then open the app, log in, and add your OpenRouter key and model under **Einstellungen → KI**.
 

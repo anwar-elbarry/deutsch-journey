@@ -158,40 +158,65 @@ CREATE TABLE IF NOT EXISTS weekly_reviews (
 ${TABLES.map((t) => `ALTER TABLE ${t} ENABLE ROW LEVEL SECURITY;`).join("\n")}
 `;
 
+/** Bump when SCHEMA changes, so every server instance runs the (idempotent) setup again once. */
+const SCHEMA_VERSION = "1";
+
 /** Replaces the whole weekly plan. Time already logged stays in the study log. */
 export async function insertPlan(tx: Sql | Tx, blocks: PlanBlock[]) {
   await tx`DELETE FROM schedule_blocks`;
-  for (const [i, b] of blocks.entries()) {
-    await tx`
-      INSERT INTO schedule_blocks (activity, detail, category, sort, suggested_minutes, days, active_from, active_until)
-      VALUES (${b.activity}, ${b.detail}, ${b.category}, ${i}, ${b.minutes}, ${b.days}, ${b.from}, ${b.until})`;
-  }
+  const rows = blocks.map((b, i) => ({
+    activity: b.activity,
+    detail: b.detail,
+    category: b.category,
+    sort: i,
+    suggested_minutes: b.minutes,
+    days: b.days,
+    active_from: b.from ?? null,
+    active_until: b.until ?? null,
+  }));
+  if (rows.length) await tx`INSERT INTO schedule_blocks ${tx(rows)}`;
   await tx`
     INSERT INTO settings (key, value) VALUES ('plan_version', ${PLAN_VERSION})
     ON CONFLICT (key) DO UPDATE SET value = excluded.value`;
 }
 
+// Few statements on purpose: each one is a round trip to the database.
 async function seed(tx: Tx) {
-  const [{ n: phases }] = await tx<{ n: number }[]>`SELECT COUNT(*)::int AS n FROM phases`;
+  const [{ phases, blocks }] = await tx<{ phases: number; blocks: number }[]>`
+    SELECT (SELECT COUNT(*)::int FROM phases) AS phases, (SELECT COUNT(*)::int FROM schedule_blocks) AS blocks`;
   if (phases === 0) {
-    for (const [i, p] of PHASES.entries()) {
-      await tx`INSERT INTO phases (key, name, start_date, end_date, sort) VALUES (${p.key}, ${p.name}, ${p.start}, ${p.end}, ${i})`;
-      for (const [j, t] of p.tasks.entries()) {
-        await tx`
-          INSERT INTO tasks (title, phase_key, category, due_date, checkpoint, sort)
-          VALUES (${t.title}, ${p.key}, ${t.category}, ${p.end}, ${t.checkpoint ? 1 : 0}, ${j})`;
-      }
-    }
+    await tx`INSERT INTO phases ${tx(PHASES.map((p, i) => ({ key: p.key, name: p.name, start_date: p.start, end_date: p.end, sort: i })))}`;
+    const tasks = PHASES.flatMap((p) =>
+      p.tasks.map((t, j) => ({
+        title: t.title,
+        phase_key: p.key,
+        category: t.category,
+        due_date: p.end,
+        checkpoint: t.checkpoint ? 1 : 0,
+        sort: j,
+      })),
+    );
+    if (tasks.length) await tx`INSERT INTO tasks ${tx(tasks)}`;
   }
-  const [{ n: blocks }] = await tx<{ n: number }[]>`SELECT COUNT(*)::int AS n FROM schedule_blocks`;
   if (blocks === 0) await insertPlan(tx, PLAN_BLOCKS);
-  for (const [key, value] of Object.entries(DEFAULT_SETTINGS)) {
-    await tx`INSERT INTO settings (key, value) VALUES (${key}, ${value}) ON CONFLICT (key) DO NOTHING`;
-  }
+  const settings = Object.entries(DEFAULT_SETTINGS).map(([key, value]) => ({ key, value }));
+  await tx`INSERT INTO settings ${tx(settings)} ON CONFLICT (key) DO NOTHING`;
+  await tx`
+    INSERT INTO settings (key, value) VALUES ('schema_version', ${SCHEMA_VERSION})
+    ON CONFLICT (key) DO UPDATE SET value = excluded.value`;
 }
 
-/** Creates the tables (if missing) and the starting data, once per server instance. */
+/**
+ * Makes sure the tables and the starting data exist. Usually a single query: once the schema
+ * version is stored, a new server instance only reads it.
+ */
 async function setup(sql: Sql) {
+  try {
+    const [row] = await sql<{ value: string }[]>`SELECT value FROM settings WHERE key = 'schema_version'`;
+    if (row?.value === SCHEMA_VERSION) return;
+  } catch (error) {
+    if ((error as { code?: string }).code !== "42P01") throw error; // 42P01: the table doesn't exist yet
+  }
   await sql.begin(async (tx) => {
     // Several serverless instances can start at the same time: only one sets up the database at once.
     await tx`SELECT pg_advisory_xact_lock(724801)`;
@@ -249,11 +274,15 @@ function connect(): Sql {
   return postgres(url!, {
     // Supabase's transaction pooler (port 6543) does not support prepared statements.
     prepare: false,
+    // The app uses no custom or array column types: skip the type lookup each new connection would make.
+    fetch_types: false,
     ssl: local ? false : "require",
-    max: 3,
+    max: 6,
     idle_timeout: 20,
     connect_timeout: 15,
     onnotice: () => {},
+    // DB_DEBUG=1 logs every query, to count round trips per page.
+    debug: process.env.DB_DEBUG ? (_c, q) => console.log(`[sql] ${q.replace(/\s+/g, " ").slice(0, 90)}`) : undefined,
   });
 }
 
