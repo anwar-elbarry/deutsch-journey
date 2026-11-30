@@ -183,6 +183,8 @@ export function insertPlan(db: DatabaseSync, blocks: PlanBlock[]) {
   db.prepare("INSERT INTO settings (key, value) VALUES ('plan_version', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(
     PLAN_VERSION,
   );
+  // The plan now aims at the Goethe B2 session in July. Move the B2 date only if it is still the old default.
+  db.prepare("UPDATE settings SET value = '2027-07-07' WHERE key = 'b2_exam_date' AND value = '2027-09-15'").run();
 }
 
 function seed(db: DatabaseSync) {
