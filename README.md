@@ -30,7 +30,7 @@ Next.js 16 (App Router, server actions) · TypeScript · PostgreSQL on Supabase 
 **1. Database (Supabase)**
 
 1. Create a project on [supabase.com](https://supabase.com). Pick a region close to you, for example *Central EU (Frankfurt)*, and keep the database password.
-2. Click **Connect** at the top of the project, open the **Transaction pooler** tab and copy the connection string. It looks like `postgresql://postgres.<project-ref>:[YOUR-PASSWORD]@aws-0-eu-central-1.pooler.supabase.com:6543/postgres`.
+2. Click **Connect** at the top of the project, open the **Transaction pooler** tab and copy the connection string. It looks like `postgresql://postgres.<project-ref>:[YOUR-PASSWORD]@aws-0-eu-central-1.pooler.supabase.com:6543/postgres`. Copy it exactly: depending on the project, the host can start with `aws-0-` or `aws-1-`.
 3. Put your database password in place of `[YOUR-PASSWORD]`. If the password has special characters (`@`, `#`, `/`, `:` …), URL-encode them or choose a password with letters and digits only.
 
 You don't need to create tables: the app creates them, with the plan and the starting tasks, on the first request. Row level security is turned on for every table with no policies, so Supabase's public Data API can't read the data (including a saved API key). The app itself connects as the database owner.
@@ -46,6 +46,8 @@ You don't need to create tables: the app creates them, with the plan and the sta
 4. Recommended: in the Vercel project, under **Settings → Functions**, set the function region to the one closest to your Supabase region (for Frankfurt: `fra1`). Every page makes several database queries, so a short distance between the two keeps pages fast.
 
 Then open the app, log in, and add your OpenRouter key and model under **Einstellungen → KI**.
+
+**If the app shows a server error**, open `https://<your-app>.vercel.app/api/health`. It checks the database connection and says what to fix (variable missing, password placeholder left in, direct connection instead of the pooler, wrong password, paused project …), without showing the connection string. Remember that a change to an environment variable only applies after a **Redeploy** (Deployments → ⋯ → Redeploy).
 
 AI requests (writing correction, cards, drills, weekly review) can take a while with large models. Functions may run for up to 300 seconds (`maxDuration` in `src/app/(main)/layout.tsx`), which is the limit on Vercel's Hobby plan with fluid compute (the default for new projects).
 

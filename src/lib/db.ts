@@ -200,11 +200,53 @@ async function setup(sql: Sql) {
   });
 }
 
+/** Problems with DATABASE_URL that can be spotted without connecting. */
+function urlProblem(url: string | undefined): string | null {
+  if (!url) {
+    return "DATABASE_URL is not set. Add it in Vercel (Settings → Environment Variables), then redeploy: variables only apply to new deployments.";
+  }
+  if (/\[YOUR-PASSWORD\]|<project-ref>/i.test(url)) {
+    return "DATABASE_URL still contains [YOUR-PASSWORD] or <project-ref>. Replace it with your real database password (without the brackets).";
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return "DATABASE_URL is not a valid URL. If your database password has special characters (@ # / : ? %), reset it in Supabase to one with only letters and digits.";
+  }
+  if (!/^postgres(ql)?:$/.test(parsed.protocol)) return "DATABASE_URL must start with postgresql://";
+  if (/^db\.[a-z0-9]+\.supabase\.co$/i.test(parsed.hostname)) {
+    return "DATABASE_URL is Supabase's direct connection (db.….supabase.co), which Vercel can't reach (IPv6 only). In Supabase click Connect → Transaction pooler and use that string (….pooler.supabase.com, port 6543).";
+  }
+  return null;
+}
+
+/** A readable explanation of a connection error. Never includes the connection string or password. */
+export function describeDbError(error: unknown): string {
+  const known = urlProblem(process.env.DATABASE_URL);
+  if (known) return known;
+  const e = error as { code?: string; message?: string };
+  const code = e?.code ?? "";
+  const msg = e?.message ?? String(error);
+  if (code === "28P01" || /password authentication failed/i.test(msg)) {
+    return "Wrong database password in DATABASE_URL. Use the password of your Supabase project (Project Settings → Database lets you reset it).";
+  }
+  if (/tenant or user not found/i.test(msg)) {
+    return "Supabase doesn't recognise the user in DATABASE_URL. With the pooler, the user must be postgres.<project-ref> exactly as in the string from Connect → Transaction pooler.";
+  }
+  if (code === "ENOTFOUND" || code === "EAI_AGAIN") return "The database host in DATABASE_URL doesn't exist. Copy the string again from Supabase (Connect → Transaction pooler).";
+  if (code === "CONNECT_TIMEOUT" || code === "ETIMEDOUT" || code === "ECONNREFUSED" || code === "ENETUNREACH") {
+    return "Could not reach the database. Check that the Supabase project is not paused and that DATABASE_URL is the Transaction pooler string (port 6543).";
+  }
+  return `Database error${code ? ` (${code})` : ""}: ${msg.slice(0, 300)}`;
+}
+
 function connect(): Sql {
   const url = process.env.DATABASE_URL;
-  if (!url) throw new Error("DATABASE_URL is not set. Add your Supabase connection string to the environment.");
-  const local = /@(localhost|127\.0\.0\.1)[:/]/.test(url);
-  return postgres(url, {
+  const problem = urlProblem(url);
+  if (problem) throw new Error(problem);
+  const local = /@(localhost|127\.0\.0\.1)[:/]/.test(url!);
+  return postgres(url!, {
     // Supabase's transaction pooler (port 6543) does not support prepared statements.
     prepare: false,
     ssl: local ? false : "require",
@@ -220,13 +262,19 @@ const g = globalThis as unknown as { __sql?: Sql; __dbReady?: Promise<void> };
 
 /** The database client, after the tables exist. */
 export async function getDb(): Promise<Sql> {
-  g.__sql ??= connect();
-  g.__dbReady ??= setup(g.__sql).catch((error) => {
-    g.__dbReady = undefined; // try again on the next request
+  try {
+    g.__sql ??= connect();
+    g.__dbReady ??= setup(g.__sql).catch((error) => {
+      g.__dbReady = undefined; // try again on the next request
+      throw error;
+    });
+    await g.__dbReady;
+    return g.__sql;
+  } catch (error) {
+    // Shown in the Vercel logs. /api/health shows the same explanation in the browser.
+    console.error(`[database] ${describeDbError(error)}`);
     throw error;
-  });
-  await g.__dbReady;
-  return g.__sql;
+  }
 }
 
 /** Rows as plain objects, so they can be passed to client components. */
