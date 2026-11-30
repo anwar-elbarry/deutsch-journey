@@ -21,11 +21,12 @@ function Sentence({ text, children }: { text: string; children: React.ReactNode 
 
 export default async function DrillsPage({ searchParams }: { searchParams: Promise<{ id?: string }> }) {
   await requirePage();
-  const { t, lang } = getT();
+  const { t, lang } = await getT();
   const { id } = await searchParams;
-  const drill = id ? getDrill(Number(id)) : undefined;
-  const drills = getDrills(15);
-  const counts = new Map(mistakeStats(30).map((s) => [s.category, s.n]));
+  const drill = id ? await getDrill(Number(id)) : undefined;
+  const drills = await getDrills(15);
+  const hasKey = await hasApiKey();
+  const counts = new Map((await mistakeStats(30)).map((s) => [s.category, s.n]));
   const categories = MISTAKE_CATEGORIES.filter((c) => c !== "Sonstiges")
     .map((c) => ({ value: c as string, label: mistakeLabel(lang, c), count: counts.get(c) ?? 0 }))
     .sort((a, b) => b.count - a.count);
@@ -37,7 +38,7 @@ export default async function DrillsPage({ searchParams }: { searchParams: Promi
         <p>{t("drill.subtitle")}</p>
       </div>
 
-      {!hasApiKey() && (
+      {!hasKey && (
         <div className="error-box" style={{ marginBottom: 16 }}>
           {t("write.noKey")} <Link href="/einstellungen">{t("nav.settings")}</Link> {t("write.noKeyEnd")}
         </div>

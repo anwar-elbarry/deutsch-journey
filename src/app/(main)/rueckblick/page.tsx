@@ -11,11 +11,12 @@ import { AddActionButton, DeleteReviewButton, GenerateReviewForm } from "@/compo
 
 export default async function ReviewPage({ searchParams }: { searchParams: Promise<{ id?: string }> }) {
   await requirePage();
-  const { t, lang } = getT();
+  const { t, lang } = await getT();
   const { id } = await searchParams;
-  const stats = weekStats(getSettings());
-  const reviews = getReviews(12);
-  const review = id ? getReview(Number(id)) : reviews[0];
+  const stats = await weekStats(await getSettings());
+  const hasKey = await hasApiKey();
+  const reviews = await getReviews(12);
+  const review = id ? await getReview(Number(id)) : reviews[0];
   const pct = stats.targetMinutes ? Math.round((stats.germanMinutes / stats.targetMinutes) * 100) : 0;
   const catLabel = (k: string) => studyLabel(lang, k, STUDY_CATEGORIES.find((c) => c.key === k)?.label ?? k);
   const catMax = Math.max(1, ...stats.byCategory.map((c) => c.minutes));
@@ -129,7 +130,7 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
         <div className="card">
           <h2>{t("review.coach")}</h2>
           <p className="small muted">{t("review.coachHint")}</p>
-          {hasApiKey() ? (
+          {hasKey ? (
             <GenerateReviewForm />
           ) : (
             <div className="error-box small">

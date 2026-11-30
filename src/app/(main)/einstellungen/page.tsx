@@ -8,9 +8,9 @@ import AiSettingsForm from "@/components/AiSettingsForm";
 
 export default async function SettingsPage() {
   await requirePage();
-  const { t, lang } = getT();
-  const s = getSettings();
-  const { models, live } = await listModels();
+  const { t, lang } = await getT();
+  const s = await getSettings();
+  const [{ models, live }, status] = await Promise.all([listModels(), aiStatus()]);
   return (
     <>
       <div className="page-head">
@@ -106,7 +106,7 @@ export default async function SettingsPage() {
 
       <div className="card mt">
         <h2>{t("settings.ai")}</h2>
-        <AiSettingsForm status={aiStatus()} models={models} live={live} recommended={RECOMMENDED_MODELS} />
+        <AiSettingsForm status={status} models={models} live={live} recommended={RECOMMENDED_MODELS} />
       </div>
     </>
   );

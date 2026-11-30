@@ -10,9 +10,9 @@ import DeleteSessionButton from "@/components/DeleteSessionButton";
 
 export default async function TimerPage() {
   await requirePage();
-  const { t, lang } = getT();
+  const { t, lang } = await getT();
   const d0 = today();
-  const sessions = sessionsForDate(d0);
+  const sessions = await sessionsForDate(d0);
   const total = sessions.reduce((s, x) => s + x.minutes, 0);
   const categories = STUDY_CATEGORIES.map((c) => ({ key: c.key, label: studyLabel(lang, c.key, c.label) }));
 

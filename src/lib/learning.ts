@@ -1,12 +1,7 @@
 import "server-only";
-import { getDb } from "./db";
+import { getDb, NOW, plain } from "./db";
 import { addDays, daysBetween, today } from "./dates";
 import { minutesByCategory, minutesByDay, mistakeStats, nextCheckpoint, nicosStats, num, streak } from "./queries";
-
-// Database rows are copied into plain objects so they can be passed to client components.
-function plain<T>(rows: unknown[]): T[] {
-  return rows.map((r) => ({ ...(r as object) })) as T[];
-}
 
 // =====================================================================
 // Mistake drills
@@ -43,24 +38,30 @@ function toDrill(row: DrillRow): Drill {
   return { ...rest, items: JSON.parse(items_json), answers: answers_json ? JSON.parse(answers_json) : null };
 }
 
-export function getDrill(id: number): Drill | undefined {
-  const row = getDb().prepare("SELECT * FROM drills WHERE id = ?").get(id) as unknown as DrillRow | undefined;
-  return row ? toDrill({ ...row }) : undefined;
+export async function getDrill(id: number): Promise<Drill | undefined> {
+  if (!Number.isInteger(id)) return undefined;
+  const sql = await getDb();
+  const [row] = plain<DrillRow>(await sql`SELECT * FROM drills WHERE id = ${id}`);
+  return row ? toDrill(row) : undefined;
 }
 
-export function getDrills(limit = 15): Drill[] {
-  return plain<DrillRow>(getDb().prepare("SELECT * FROM drills ORDER BY id DESC LIMIT ?").all(limit)).map(toDrill);
+export async function getDrills(limit = 15): Promise<Drill[]> {
+  const sql = await getDb();
+  return plain<DrillRow>(await sql`SELECT * FROM drills ORDER BY id DESC LIMIT ${limit}`).map(toDrill);
 }
 
-export function saveDrill(category: string, title: string, rule: string, items: DrillItem[]): number {
-  const res = getDb()
-    .prepare("INSERT INTO drills (category, title, rule, items_json, total) VALUES (?, ?, ?, ?, ?)")
-    .run(category, title, rule, JSON.stringify(items), items.length);
-  return Number(res.lastInsertRowid);
+export async function saveDrill(category: string, title: string, rule: string, items: DrillItem[]): Promise<number> {
+  const sql = await getDb();
+  const [{ id }] = await sql<{ id: number }[]>`
+    INSERT INTO drills (category, title, rule, items_json, total)
+    VALUES (${category}, ${title}, ${rule}, ${JSON.stringify(items)}, ${items.length})
+    RETURNING id`;
+  return id;
 }
 
-export function deleteDrill(id: number): void {
-  getDb().prepare("DELETE FROM drills WHERE id = ?").run(id);
+export async function deleteDrill(id: number): Promise<void> {
+  const sql = await getDb();
+  await sql`DELETE FROM drills WHERE id = ${id}`;
 }
 
 /** Answers are compared without punctuation and extra spaces. Capital letters count: they matter in German. */
@@ -78,22 +79,22 @@ export function isCorrect(item: DrillItem, answer: string): boolean {
   return [item.answer, ...item.alternatives].some((a) => normalize(a) === given);
 }
 
-export function completeDrill(id: number, answers: string[]): void {
-  const drill = getDrill(id);
+export async function completeDrill(id: number, answers: string[]): Promise<void> {
+  const drill = await getDrill(id);
   if (!drill || drill.completed_at) return;
   const given = drill.items.map((_, i) => (answers[i] ?? "").slice(0, 300));
   const score = drill.items.filter((item, i) => isCorrect(item, given[i])).length;
-  getDb()
-    .prepare("UPDATE drills SET answers_json = ?, score = ?, completed_at = datetime('now') WHERE id = ?")
-    .run(JSON.stringify(given), score, id);
+  const sql = await getDb();
+  await sql`
+    UPDATE drills SET answers_json = ${JSON.stringify(given)}, score = ${score}, completed_at = ${sql.unsafe(NOW)}
+    WHERE id = ${id} AND completed_at IS NULL`;
 }
 
 /** The learner's own recent mistakes of one type, as examples for the exercise generator. */
-export function recentMistakes(category: string, limit = 8): { original: string; correction: string }[] {
+export async function recentMistakes(category: string, limit = 8): Promise<{ original: string; correction: string }[]> {
+  const sql = await getDb();
   return plain(
-    getDb()
-      .prepare("SELECT original, correction FROM mistakes WHERE category = ? ORDER BY id DESC LIMIT ?")
-      .all(category, limit),
+    await sql`SELECT original, correction FROM mistakes WHERE category = ${category} ORDER BY id DESC LIMIT ${limit}`,
   );
 }
 
@@ -134,56 +135,82 @@ export interface WeekStats {
 }
 
 /** Numbers for the seven days ending today. */
-export function weekStats(settings: Record<string, string>): WeekStats {
-  const db = getDb();
+export async function weekStats(settings: Record<string, string>): Promise<WeekStats> {
+  const sql = await getDb();
   const to = today();
   const from = addDays(to, -6);
   const prevFrom = addDays(from, -7);
   const prevTo = addDays(from, -1);
-  const one = (sql: string, ...args: (string | number)[]) => (db.prepare(sql).get(...args) as { n: number | null }).n ?? 0;
   const sum = (m: Map<string, number>) => [...m.values()].reduce((a, b) => a + b, 0);
-
-  const days = minutesByDay(from, to, true);
   const streakMin = num(settings, "streak_min_minutes", 60);
-  const nicos = nicosStats(settings);
-  const checkpoint = nextCheckpoint();
-  const drill = db
-    .prepare(
-      "SELECT COUNT(*) AS n, AVG(100.0 * score / total) AS avg FROM drills WHERE completed_at IS NOT NULL AND date(completed_at) BETWEEN ? AND ?",
-    )
-    .get(from, to) as { n: number; avg: number | null };
-  const titles = (sql: string, ...args: string[]) => (db.prepare(sql).all(...args) as { title: string }[]).map((r) => r.title);
+  const titles = (rows: { title: string }[]) => rows.map((r) => r.title);
+
+  const [days, previous, currentStreak, categories, nicos, checkpoint, mistakes, [c], doneRows, overdueRows] =
+    await Promise.all([
+      minutesByDay(from, to, true),
+      minutesByDay(prevFrom, prevTo, true),
+      streak(streakMin),
+      minutesByCategory(from, to),
+      nicosStats(settings),
+      nextCheckpoint(),
+      mistakeStats(7),
+      sql<
+        {
+          lessons: number;
+          blocks: number;
+          writings: number;
+          reviews: number;
+          added: number;
+          due: number;
+          drills: number;
+          avg: number | null;
+        }[]
+      >`
+        SELECT
+          (SELECT COALESCE(SUM(count), 0)::int FROM lesson_log WHERE date BETWEEN ${from} AND ${to}) AS lessons,
+          (SELECT COUNT(*)::int FROM (
+             SELECT DISTINCT date, block_id FROM sessions WHERE block_id IS NOT NULL AND date BETWEEN ${from} AND ${to}
+           ) AS b) AS blocks,
+          (SELECT COUNT(*)::int FROM writings WHERE left(created_at, 10) BETWEEN ${from} AND ${to}) AS writings,
+          (SELECT COUNT(*)::int FROM vocab_reviews WHERE date BETWEEN ${from} AND ${to}) AS reviews,
+          (SELECT COUNT(*)::int FROM vocab WHERE left(created_at, 10) BETWEEN ${from} AND ${to}) AS added,
+          (SELECT COUNT(*)::int FROM vocab_cards WHERE due_date IS NULL OR due_date <= ${to}) AS due,
+          (SELECT COUNT(*)::int FROM drills
+             WHERE completed_at IS NOT NULL AND left(completed_at, 10) BETWEEN ${from} AND ${to}) AS drills,
+          (SELECT AVG(100.0 * score / total)::float8 FROM drills
+             WHERE completed_at IS NOT NULL AND left(completed_at, 10) BETWEEN ${from} AND ${to}) AS avg`,
+      sql<{ title: string }[]>`
+        SELECT title FROM tasks WHERE status = 'done' AND left(done_at, 10) BETWEEN ${from} AND ${to}`,
+      sql<{ title: string }[]>`
+        SELECT title FROM tasks WHERE status <> 'done' AND due_date < ${to} ORDER BY due_date LIMIT 10`,
+    ]);
 
   return {
     from,
     to,
     germanMinutes: Math.round(sum(days)),
-    previousGermanMinutes: Math.round(sum(minutesByDay(prevFrom, prevTo, true))),
+    previousGermanMinutes: Math.round(sum(previous)),
     targetMinutes: num(settings, "daily_goal_minutes", 300) * 5,
     daysStudied: [...days.values()].filter((m) => m >= streakMin).length,
-    streak: streak(streakMin),
-    byCategory: minutesByCategory(from, to).map((c) => ({ category: c.category, minutes: Math.round(c.m) })),
-    lessons: one("SELECT SUM(count) AS n FROM lesson_log WHERE date BETWEEN ? AND ?", from, to),
+    streak: currentStreak,
+    byCategory: categories.map((x) => ({ category: x.category, minutes: Math.round(x.m) })),
+    lessons: c.lessons,
     nicosDone: nicos.done,
     nicosTotal: nicos.total,
     nicosPacePerDay: Math.round(nicos.pacePerDay * 10) / 10,
     nicosNeededPerDay: Math.round(nicos.neededPerDay * 10) / 10,
     nicosDaysAhead: nicos.daysAheadOfTarget,
-    blocksDone: one(
-      "SELECT COUNT(*) AS n FROM (SELECT DISTINCT date, block_id FROM sessions WHERE block_id IS NOT NULL AND date BETWEEN ? AND ?)",
-      from,
-      to,
-    ),
-    tasksDone: titles("SELECT title FROM tasks WHERE status = 'done' AND date(done_at) BETWEEN ? AND ?", from, to),
-    tasksOverdue: titles("SELECT title FROM tasks WHERE status != 'done' AND due_date < ? ORDER BY due_date LIMIT 10", to),
+    blocksDone: c.blocks,
+    tasksDone: titles(doneRows),
+    tasksOverdue: titles(overdueRows),
     nextCheckpoint: checkpoint ? { title: checkpoint.title, due: checkpoint.due_date } : null,
-    writings: one("SELECT COUNT(*) AS n FROM writings WHERE date(created_at) BETWEEN ? AND ?", from, to),
-    mistakes: mistakeStats(7),
-    vocabReviews: one("SELECT COUNT(*) AS n FROM vocab_reviews WHERE date BETWEEN ? AND ?", from, to),
-    vocabAdded: one("SELECT COUNT(*) AS n FROM vocab WHERE date(created_at) BETWEEN ? AND ?", from, to),
-    vocabDue: one("SELECT COUNT(*) AS n FROM vocab_cards WHERE due_date IS NULL OR due_date <= ?", to),
-    drillsDone: drill.n,
-    drillAverage: drill.avg === null ? null : Math.round(drill.avg),
+    writings: c.writings,
+    mistakes,
+    vocabReviews: c.reviews,
+    vocabAdded: c.added,
+    vocabDue: c.due,
+    drillsDone: c.drills,
+    drillAverage: c.avg === null ? null : Math.round(c.avg),
     daysToB1: daysBetween(to, settings.b1_exam_date || to),
   };
 }
@@ -234,45 +261,44 @@ function toReview(r: ReviewRow): WeeklyReview {
   };
 }
 
-export function getReviews(limit = 12): WeeklyReview[] {
-  return plain<ReviewRow>(getDb().prepare("SELECT * FROM weekly_reviews ORDER BY id DESC LIMIT ?").all(limit)).map(toReview);
+export async function getReviews(limit = 12): Promise<WeeklyReview[]> {
+  const sql = await getDb();
+  return plain<ReviewRow>(await sql`SELECT * FROM weekly_reviews ORDER BY id DESC LIMIT ${limit}`).map(toReview);
 }
 
-export function getReview(id: number): WeeklyReview | undefined {
-  const row = getDb().prepare("SELECT * FROM weekly_reviews WHERE id = ?").get(id) as unknown as ReviewRow | undefined;
-  return row ? toReview({ ...row }) : undefined;
+export async function getReview(id: number): Promise<WeeklyReview | undefined> {
+  if (!Number.isInteger(id)) return undefined;
+  const sql = await getDb();
+  const [row] = plain<ReviewRow>(await sql`SELECT * FROM weekly_reviews WHERE id = ${id}`);
+  return row ? toReview(row) : undefined;
 }
 
-export function saveReview(
+export async function saveReview(
   stats: WeekStats,
   review: { summary: string; wentWell: string[]; improve: string[]; actions: ReviewAction[] },
-): number {
-  const res = getDb()
-    .prepare(
-      "INSERT INTO weekly_reviews (week_start, week_end, stats_json, summary, went_well_json, improve_json, actions_json) VALUES (?, ?, ?, ?, ?, ?, ?)",
-    )
-    .run(
-      stats.from,
-      stats.to,
-      JSON.stringify(stats),
-      review.summary,
-      JSON.stringify(review.wentWell),
-      JSON.stringify(review.improve),
-      JSON.stringify(review.actions),
-    );
-  return Number(res.lastInsertRowid);
+): Promise<number> {
+  const sql = await getDb();
+  const [{ id }] = await sql<{ id: number }[]>`
+    INSERT INTO weekly_reviews (week_start, week_end, stats_json, summary, went_well_json, improve_json, actions_json)
+    VALUES (${stats.from}, ${stats.to}, ${JSON.stringify(stats)}, ${review.summary}, ${JSON.stringify(review.wentWell)},
+            ${JSON.stringify(review.improve)}, ${JSON.stringify(review.actions)})
+    RETURNING id`;
+  return id;
 }
 
-export function setReviewActions(id: number, actions: ReviewAction[]): void {
-  getDb().prepare("UPDATE weekly_reviews SET actions_json = ? WHERE id = ?").run(JSON.stringify(actions), id);
+export async function setReviewActions(id: number, actions: ReviewAction[]): Promise<void> {
+  const sql = await getDb();
+  await sql`UPDATE weekly_reviews SET actions_json = ${JSON.stringify(actions)} WHERE id = ${id}`;
 }
 
-export function deleteReview(id: number): void {
-  getDb().prepare("DELETE FROM weekly_reviews WHERE id = ?").run(id);
+export async function deleteReview(id: number): Promise<void> {
+  const sql = await getDb();
+  await sql`DELETE FROM weekly_reviews WHERE id = ${id}`;
 }
 
 /** Days since the last AI review, or null if there is none yet. */
-export function daysSinceLastReview(): number | null {
-  const row = getDb().prepare("SELECT MAX(week_end) AS d FROM weekly_reviews").get() as { d: string | null };
+export async function daysSinceLastReview(): Promise<number | null> {
+  const sql = await getDb();
+  const [row] = await sql<{ d: string | null }[]>`SELECT MAX(week_end) AS d FROM weekly_reviews`;
   return row.d ? daysBetween(row.d, today()) : null;
 }

@@ -8,11 +8,11 @@ import TaskRow from "@/components/TaskRow";
 
 export default async function TasksPage({ searchParams }: { searchParams: Promise<{ show?: string }> }) {
   await requirePage();
-  const { t, lang } = getT();
+  const { t, lang } = await getT();
   const { show } = await searchParams;
   const hideDone = show !== "all";
-  const phases = getPhases();
-  const tasks = getTasks();
+  const phases = await getPhases();
+  const tasks = await getTasks();
   const current = currentPhase(phases);
   const d0 = today();
   const done = tasks.filter((task) => task.status === "done").length;

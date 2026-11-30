@@ -25,25 +25,25 @@ type Provider = "openrouter";
 export const DEFAULT_OPENROUTER_MODEL = "anthropic/claude-opus-5.5";
 
 /** The OpenRouter key saved in the app's settings wins over the OPENROUTER_API_KEY environment variable. */
-export function openRouterKey(): { key: string; source: "app" | "env" } | null {
-  const saved = getSecret("openrouter_api_key");
+export async function openRouterKey(): Promise<{ key: string; source: "app" | "env" } | null> {
+  const saved = await getSecret("openrouter_api_key");
   if (saved) return { key: saved, source: "app" };
   if (process.env.OPENROUTER_API_KEY) return { key: process.env.OPENROUTER_API_KEY, source: "env" };
   return null;
 }
 
 /** The model chosen in the app's settings wins over OPENROUTER_MODEL. */
-export function openRouterModel(): string {
-  return getSettings().ai_model || process.env.OPENROUTER_MODEL || DEFAULT_OPENROUTER_MODEL;
+export async function openRouterModel(): Promise<string> {
+  return (await getSettings()).ai_model || process.env.OPENROUTER_MODEL || DEFAULT_OPENROUTER_MODEL;
 }
 
 /** "openrouter" once a key is set in the settings or in OPENROUTER_API_KEY, otherwise null. */
-export function provider(): Provider | null {
-  return openRouterKey() ? "openrouter" : null;
+export async function provider(): Promise<Provider | null> {
+  return (await openRouterKey()) ? "openrouter" : null;
 }
 
-export function hasApiKey(): boolean {
-  return provider() !== null;
+export async function hasApiKey(): Promise<boolean> {
+  return (await provider()) !== null;
 }
 
 export interface AiStatus {
@@ -54,12 +54,11 @@ export interface AiStatus {
   keySource: "app" | "env" | null;
 }
 
-export function aiStatus(): AiStatus {
-  const p = provider();
-  const k = openRouterKey();
+export async function aiStatus(): Promise<AiStatus> {
+  const [k, model] = await Promise.all([openRouterKey(), openRouterModel()]);
   return {
-    provider: p,
-    model: openRouterModel(),
+    provider: k ? "openrouter" : null,
+    model,
     keyHint: k ? (k.key.length > 16 ? `${k.key.slice(0, 6)}…${k.key.slice(-4)}` : "••••") : null,
     keySource: k?.source ?? null,
   };
@@ -78,7 +77,7 @@ interface StructuredRequest<S extends z.ZodType> {
 
 /** Sends one request and returns an answer that matches `schema`. Throws AiError with a readable message. */
 export async function generateStructured<S extends z.ZodType>(req: StructuredRequest<S>): Promise<z.infer<S>> {
-  if (provider() === "openrouter") return viaOpenRouter(req);
+  if ((await provider()) === "openrouter") return viaOpenRouter(req);
   throw new AiError("No API key set. Add your OpenRouter key in the settings.");
 }
 
@@ -86,6 +85,7 @@ export async function generateStructured<S extends z.ZodType>(req: StructuredReq
 async function viaOpenRouter<S extends z.ZodType>(req: StructuredRequest<S>): Promise<z.infer<S>> {
   const { $schema: _ignored, ...schema } = z.toJSONSchema(req.schema) as Record<string, unknown>;
 
+  const [key, model] = await Promise.all([openRouterKey(), openRouterModel()]);
   let res: Response;
   try {
     // OPENROUTER_BASE_URL lets you point the app at another OpenAI-compatible server (or a test double).
@@ -93,12 +93,12 @@ async function viaOpenRouter<S extends z.ZodType>(req: StructuredRequest<S>): Pr
     res = await fetch(`${baseUrl}/chat/completions`, {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${openRouterKey()?.key ?? ""}`,
+        Authorization: `Bearer ${key?.key ?? ""}`,
         "Content-Type": "application/json",
         "X-Title": "Deutsch Journey",
       },
       body: JSON.stringify({
-        model: openRouterModel(),
+        model,
         max_tokens: 16000,
         messages: [
           { role: "system", content: req.system },
@@ -109,7 +109,8 @@ async function viaOpenRouter<S extends z.ZodType>(req: StructuredRequest<S>): Pr
           json_schema: { name: req.name, strict: true, schema },
         },
       }),
-      signal: AbortSignal.timeout(180_000),
+      // Stays under the 300 s limit of a Vercel function (see maxDuration in the app layout).
+      signal: AbortSignal.timeout(280_000),
     });
   } catch (error) {
     if (error instanceof Error && error.name === "TimeoutError") {
@@ -160,8 +161,8 @@ export interface LearnerProfile {
   explanationLanguage: string;
 }
 
-export function learnerProfile(): LearnerProfile {
-  const s = getSettings();
+export async function learnerProfile(): Promise<LearnerProfile> {
+  const s = await getSettings();
   return { level: s.current_level || "A1", explanationLanguage: s.explanation_language || "English" };
 }
 

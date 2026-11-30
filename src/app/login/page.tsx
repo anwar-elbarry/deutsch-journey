@@ -7,7 +7,7 @@ import LoginForm from "./LoginForm";
 export default async function LoginPage() {
   await connection();
   if (!authEnabled() || (await isAuthed())) redirect("/");
-  const { t } = getT();
+  const { t } = await getT();
   return (
     <div className="login card">
       <h1>Deutsch Journey</h1>

@@ -1,6 +1,6 @@
 import "server-only";
 import type { Direction, WordData } from "./answers";
-import { getDb } from "./db";
+import { getDb, plain } from "./db";
 import { addDays, today } from "./dates";
 import { schedule, type Grade } from "./srs";
 
@@ -74,13 +74,15 @@ function cardState(c: CardRow): CardState {
 }
 
 // ---------- reading ----------
-export function getWords(): Word[] {
-  const db = getDb();
+export async function getWords(): Promise<Word[]> {
+  const sql = await getDb();
+  const [cardRows, vocabRows] = await Promise.all([
+    sql<CardRow[]>`SELECT * FROM vocab_cards`,
+    sql<VocabRow[]>`SELECT * FROM vocab ORDER BY id DESC`,
+  ]);
   const cards = new Map<number, Partial<Record<Direction, CardState>>>();
-  for (const c of db.prepare("SELECT * FROM vocab_cards").all() as unknown as CardRow[]) {
-    cards.set(c.vocab_id, { ...cards.get(c.vocab_id), [c.direction]: cardState(c) });
-  }
-  return (db.prepare("SELECT * FROM vocab ORDER BY id DESC").all() as unknown as VocabRow[]).map((r) => ({
+  for (const c of cardRows) cards.set(c.vocab_id, { ...cards.get(c.vocab_id), [c.direction]: cardState(c) });
+  return vocabRows.map((r) => ({
     id: r.id,
     ...toWordData(r),
     source: r.source,
@@ -90,8 +92,10 @@ export function getWords(): Word[] {
 }
 
 /** German entries already in the list, to avoid creating the same card twice. */
-export function existingGerman(): string[] {
-  return (getDb().prepare("SELECT german FROM vocab ORDER BY id DESC").all() as { german: string }[]).map((r) => r.german);
+export async function existingGerman(): Promise<string[]> {
+  const sql = await getDb();
+  const rows = await sql<{ german: string }[]>`SELECT german FROM vocab ORDER BY id DESC`;
+  return rows.map((r) => r.german);
 }
 
 export interface VocabStats {
@@ -105,27 +109,26 @@ export interface VocabStats {
   reviewedToday: number;
 }
 
-export function vocabStats(): VocabStats {
-  const db = getDb();
+export async function vocabStats(): Promise<VocabStats> {
+  const sql = await getDb();
   const d0 = today();
-  const one = (sql: string, ...args: (string | number)[]) => (db.prepare(sql).get(...args) as { n: number }).n;
-  return {
-    words: one("SELECT COUNT(*) AS n FROM vocab"),
-    due: one("SELECT COUNT(*) AS n FROM vocab_cards WHERE due_date IS NOT NULL AND due_date <= ?", d0),
-    fresh: one("SELECT COUNT(*) AS n FROM vocab_cards WHERE due_date IS NULL"),
-    learned: one("SELECT COUNT(*) AS n FROM vocab_cards WHERE interval_days >= 21"),
-    reviewedToday: one("SELECT COUNT(*) AS n FROM vocab_reviews WHERE date = ?", d0),
-  };
+  const [s] = await sql<VocabStats[]>`
+    SELECT
+      (SELECT COUNT(*)::int FROM vocab) AS words,
+      (SELECT COUNT(*)::int FROM vocab_cards WHERE due_date IS NOT NULL AND due_date <= ${d0}) AS due,
+      (SELECT COUNT(*)::int FROM vocab_cards WHERE due_date IS NULL) AS fresh,
+      (SELECT COUNT(*)::int FROM vocab_cards WHERE interval_days >= 21) AS learned,
+      (SELECT COUNT(*)::int FROM vocab_reviews WHERE date = ${d0}) AS "reviewedToday"`;
+  return { ...s };
 }
 
 /**
  * Cards for today's session in both directions: due reviews first, then new cards up to the daily limit.
  * New cards come German → English first, so a word is recognised before it has to be produced.
  */
-export function dueCards(): StudyCard[] {
-  const db = getDb();
+export async function dueCards(): Promise<StudyCard[]> {
+  const sql = await getDb();
   const d0 = today();
-  const select = "SELECT c.*, v.german, v.meaning, v.alternatives_json, v.arabic, v.plural, v.example FROM vocab_cards c JOIN vocab v ON v.id = c.vocab_id";
   const toCard = (r: CardRow & VocabRow): StudyCard => ({
     vocab_id: r.vocab_id,
     direction: r.direction,
@@ -134,23 +137,23 @@ export function dueCards(): StudyCard[] {
   });
 
   const due = (
-    db
-      .prepare(`${select} WHERE c.due_date IS NOT NULL AND c.due_date <= ? ORDER BY c.due_date, c.direction, c.vocab_id LIMIT ?`)
-      .all(d0, SESSION_LIMIT) as unknown as (CardRow & VocabRow)[]
+    await sql<(CardRow & VocabRow)[]>`
+      SELECT c.*, v.german, v.meaning, v.alternatives_json, v.arabic, v.plural, v.example
+      FROM vocab_cards c JOIN vocab v ON v.id = c.vocab_id
+      WHERE c.due_date IS NOT NULL AND c.due_date <= ${d0}
+      ORDER BY c.due_date, c.direction, c.vocab_id LIMIT ${SESSION_LIMIT}`
   ).map(toCard);
 
-  const introducedToday = (
-    db
-      .prepare(
-        "SELECT COUNT(*) AS n FROM (SELECT vocab_id, direction FROM vocab_reviews GROUP BY vocab_id, direction HAVING MIN(date) = ?)",
-      )
-      .get(d0) as { n: number }
-  ).n;
+  const [{ n: introducedToday }] = await sql<{ n: number }[]>`
+    SELECT COUNT(*)::int AS n FROM (
+      SELECT vocab_id, direction FROM vocab_reviews GROUP BY vocab_id, direction HAVING MIN(date) = ${d0}
+    ) AS first_seen`;
   const room = Math.max(0, Math.min(NEW_CARDS_PER_DAY - introducedToday, SESSION_LIMIT - due.length));
   const fresh = (
-    db
-      .prepare(`${select} WHERE c.due_date IS NULL ORDER BY c.direction, c.vocab_id LIMIT ?`)
-      .all(room) as unknown as (CardRow & VocabRow)[]
+    await sql<(CardRow & VocabRow)[]>`
+      SELECT c.*, v.german, v.meaning, v.alternatives_json, v.arabic, v.plural, v.example
+      FROM vocab_cards c JOIN vocab v ON v.id = c.vocab_id
+      WHERE c.due_date IS NULL ORDER BY c.direction, c.vocab_id LIMIT ${room}`
   ).map(toCard);
   return [...due, ...fresh];
 }
@@ -178,56 +181,56 @@ function tidy(w: NewWord) {
 }
 
 /** Adds a word with its two cards. Returns false when the German entry is already in the list or a field is missing. */
-export function addWord(word: NewWord, source = "manual", writingId: number | null = null): boolean {
+export async function addWord(word: NewWord, source = "manual", writingId: number | null = null): Promise<boolean> {
   const w = tidy(word);
   if (!w.german || !w.english) return false;
-  const db = getDb();
-  const res = db
-    .prepare(
-      "INSERT OR IGNORE INTO vocab (german, meaning, alternatives_json, arabic, plural, example, source, writing_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-    )
-    .run(w.german, w.english, JSON.stringify(w.alternatives), w.arabic, w.plural, w.example, source, writingId);
-  if (Number(res.changes) === 0) return false;
-  const id = Number(res.lastInsertRowid);
-  const insert = db.prepare("INSERT OR IGNORE INTO vocab_cards (vocab_id, direction) VALUES (?, ?)");
-  insert.run(id, "de_en");
-  insert.run(id, "en_de");
-  return true;
+  const sql = await getDb();
+  let added = false;
+  await sql.begin(async (tx) => {
+    const [row] = await tx<{ id: number }[]>`
+      INSERT INTO vocab (german, meaning, alternatives_json, arabic, plural, example, source, writing_id)
+      VALUES (${w.german}, ${w.english}, ${JSON.stringify(w.alternatives)}, ${w.arabic}, ${w.plural}, ${w.example}, ${source}, ${writingId})
+      ON CONFLICT (german) DO NOTHING
+      RETURNING id`;
+    if (!row) return;
+    await tx`INSERT INTO vocab_cards (vocab_id, direction) VALUES (${row.id}, 'de_en'), (${row.id}, 'en_de') ON CONFLICT DO NOTHING`;
+    added = true;
+  });
+  return added;
 }
 
 /** Returns "exists" when another word already uses the new German entry. */
-export function updateWord(id: number, word: NewWord): "ok" | "exists" | "invalid" {
+export async function updateWord(id: number, word: NewWord): Promise<"ok" | "exists" | "invalid"> {
   const w = tidy(word);
   if (!w.german || !w.english) return "invalid";
-  const db = getDb();
-  const clash = db.prepare("SELECT id FROM vocab WHERE german = ? AND id != ?").get(w.german, id);
+  const sql = await getDb();
+  const [clash] = await sql`SELECT id FROM vocab WHERE german = ${w.german} AND id <> ${id}`;
   if (clash) return "exists";
-  db.prepare("UPDATE vocab SET german = ?, meaning = ?, alternatives_json = ?, arabic = ?, plural = ?, example = ? WHERE id = ?").run(
-    w.german,
-    w.english,
-    JSON.stringify(w.alternatives),
-    w.arabic,
-    w.plural,
-    w.example,
-    id,
-  );
+  await sql`
+    UPDATE vocab SET german = ${w.german}, meaning = ${w.english}, alternatives_json = ${JSON.stringify(w.alternatives)},
+      arabic = ${w.arabic}, plural = ${w.plural}, example = ${w.example}
+    WHERE id = ${id}`;
   return "ok";
 }
 
-export function deleteWord(id: number): void {
-  getDb().prepare("DELETE FROM vocab WHERE id = ?").run(id);
+export async function deleteWord(id: number): Promise<void> {
+  const sql = await getDb();
+  await sql`DELETE FROM vocab WHERE id = ${id}`;
 }
 
-export function reviewCard(vocabId: number, direction: Direction, grade: Grade): void {
-  const db = getDb();
-  const card = db.prepare("SELECT * FROM vocab_cards WHERE vocab_id = ? AND direction = ?").get(vocabId, direction) as unknown as
-    | CardRow
-    | undefined;
+export async function reviewCard(vocabId: number, direction: Direction, grade: Grade): Promise<void> {
+  const sql = await getDb();
+  const [card] = plain<CardRow>(
+    await sql`SELECT * FROM vocab_cards WHERE vocab_id = ${vocabId} AND direction = ${direction}`,
+  );
   if (!card) return;
   const d0 = today();
   const next = schedule({ interval: card.interval_days, ease: card.ease, reps: card.reps, lapses: card.lapses }, grade);
-  db.prepare(
-    "UPDATE vocab_cards SET interval_days = ?, ease = ?, reps = ?, lapses = ?, due_date = ?, last_reviewed = ? WHERE vocab_id = ? AND direction = ?",
-  ).run(next.interval, next.ease, next.reps, next.lapses, addDays(d0, next.interval), d0, vocabId, direction);
-  db.prepare("INSERT INTO vocab_reviews (vocab_id, direction, date, grade) VALUES (?, ?, ?, ?)").run(vocabId, direction, d0, grade);
+  await sql.begin(async (tx) => {
+    await tx`
+      UPDATE vocab_cards SET interval_days = ${next.interval}, ease = ${next.ease}, reps = ${next.reps}, lapses = ${next.lapses},
+        due_date = ${addDays(d0, next.interval)}, last_reviewed = ${d0}
+      WHERE vocab_id = ${vocabId} AND direction = ${direction}`;
+    await tx`INSERT INTO vocab_reviews (vocab_id, direction, date, grade) VALUES (${vocabId}, ${direction}, ${d0}, ${grade})`;
+  });
 }

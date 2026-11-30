@@ -23,44 +23,57 @@ The interface comes in two languages, chosen in the settings: simple German with
 
 ## Stack
 
-Next.js 16 (App Router, server actions) · TypeScript · SQLite via Node's built-in `node:sqlite` (no native dependencies) · AI via OpenRouter (`anthropic/claude-opus-5.5` by default, JSON-schema structured outputs) · plain CSS (light/dark).
+Next.js 16 (App Router, server actions) · TypeScript · PostgreSQL on Supabase via [`postgres`](https://github.com/porsager/postgres) · AI via OpenRouter (`anthropic/claude-opus-5.5` by default, JSON-schema structured outputs) · plain CSS (light/dark). Made to be hosted on Vercel.
+
+## Deploy on Vercel + Supabase
+
+**1. Database (Supabase)**
+
+1. Create a project on [supabase.com](https://supabase.com). Pick a region close to you, for example *Central EU (Frankfurt)*, and keep the database password.
+2. Click **Connect** at the top of the project, open the **Transaction pooler** tab and copy the connection string. It looks like `postgresql://postgres.<project-ref>:[YOUR-PASSWORD]@aws-0-eu-central-1.pooler.supabase.com:6543/postgres`.
+3. Put your database password in place of `[YOUR-PASSWORD]`. If the password has special characters (`@`, `#`, `/`, `:` …), URL-encode them or choose a password with letters and digits only.
+
+You don't need to create tables: the app creates them, with the plan and the starting tasks, on the first request. Row level security is turned on for every table with no policies, so Supabase's public Data API can't read the data (including a saved API key). The app itself connects as the database owner.
+
+**2. App (Vercel)**
+
+1. Import the GitHub repository on [vercel.com/new](https://vercel.com/new). The framework (Next.js) is detected automatically.
+2. Under **Environment Variables**, add:
+   - `DATABASE_URL`: the connection string from step 1 (**required**)
+   - `APP_PASSWORD`: a password for the login screen (**required** on a public URL: it also protects the API key saved in the settings)
+   - `APP_TIME_ZONE`: optional, default `Africa/Casablanca`
+3. Deploy.
+4. Recommended: in the Vercel project, under **Settings → Functions**, set the function region to the one closest to your Supabase region (for Frankfurt: `fra1`). Every page makes several database queries, so a short distance between the two keeps pages fast.
+
+Then open the app, log in, and add your OpenRouter key and model under **Einstellungen → KI**.
+
+AI requests (writing correction, cards, drills, weekly review) can take a while with large models. Functions may run for up to 300 seconds (`maxDuration` in `src/app/(main)/layout.tsx`), which is the limit on Vercel's Hobby plan with fluid compute (the default for new projects).
 
 ## Run locally
 
-Requires **Node.js 22.13+**.
+Requires Node.js 20.9+ and a PostgreSQL database: your Supabase project, or a local Postgres.
 
 ```bash
 npm install
-cp .env.example .env
+cp .env.example .env   # set DATABASE_URL
 npm run dev
 ```
 
-Open http://localhost:3000. The database is created automatically in `data/app.db` and seeded with the plan. For the writing correction, add your OpenRouter key under **Einstellungen → KI** (or set `OPENROUTER_API_KEY` in `.env`).
-
-## Deploy on a VPS (Docker)
-
-```bash
-cp .env.example .env   # set APP_PASSWORD
-docker compose up -d --build
-```
-
-The app listens on port 3000; put it behind a reverse proxy (Caddy / Nginx) with HTTPS. Data is stored in `./data` on the host. **Set `APP_PASSWORD`** when the app is reachable from the internet: it enables the login screen, which also protects the API key saved in the settings.
+Open http://localhost:3000. With a local database, a URL such as `postgresql://postgres:postgres@localhost:5432/deutsch` works (SSL is turned off automatically for `localhost`).
 
 ## API key storage
 
-A key saved in the settings is stored as plain text in the SQLite file (`data/app.db`, not committed to git). It is never sent back to the browser in full; the page only shows a masked hint. A key and model saved in the settings take priority over the environment variables below.
+A key saved in the settings is stored as plain text in the `settings` table of your Supabase database. It is never sent back to the browser in full; the page only shows a masked hint. A key and model saved in the settings take priority over the environment variables below. If you prefer not to store the key in the database, leave it empty in the app and set `OPENROUTER_API_KEY` in Vercel instead.
 
 ## Environment variables
 
-All optional.
-
 | Variable | Purpose |
 |---|---|
+| `DATABASE_URL` | **Required.** Postgres connection string (Supabase transaction pooler, port 6543) |
+| `APP_PASSWORD` | Enables a login screen with this password. Set it whenever the app is on the internet |
 | `OPENROUTER_API_KEY` | OpenRouter key, used when no key is saved in the settings |
 | `OPENROUTER_MODEL` | Model on OpenRouter, used when no model is chosen in the settings (default `anthropic/claude-opus-5.5`) |
 | `OPENROUTER_BASE_URL` | Another OpenAI-compatible endpoint to send AI requests to (default `https://openrouter.ai/api/v1`) |
-| `APP_PASSWORD` | Enables a login screen with this password (leave empty for local use) |
-| `DATABASE_PATH` | SQLite file location (default `./data/app.db`) |
 | `APP_TIME_ZONE` | Time zone for "today" (default `Africa/Casablanca`) |
 
 ## Roadmap

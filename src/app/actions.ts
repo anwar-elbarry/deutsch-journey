@@ -3,7 +3,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { getDb, insertPlan } from "@/lib/db";
+import { getDb, insertPlan, NOW } from "@/lib/db";
 import { today } from "@/lib/dates";
 import { AUTH_COOKIE, checkPassword, requireAuth, sessionToken } from "@/lib/auth";
 import { correctGerman, CorrectionError, hasApiKey, openRouterKey } from "@/lib/ai";
@@ -28,7 +28,7 @@ function refreshAll() {
 
 // ---------- auth ----------
 export async function login(_prev: string | null, form: FormData): Promise<string | null> {
-  if (!checkPassword(str(form, "password"))) return getT().t("login.wrong");
+  if (!checkPassword(str(form, "password"))) return (await getT()).t("login.wrong");
   (await cookies()).set(AUTH_COOKIE, sessionToken(), {
     httpOnly: true,
     sameSite: "lax",
@@ -45,31 +45,23 @@ export async function logout() {
 }
 
 // ---------- daily plan ----------
-interface BlockRow {
-  activity: string;
-  category: string;
-}
-
 /** Sets the time spent today on one block of the daily plan. 0 removes it. */
 export async function logBlockTime(blockId: number, date: string, minutes: number) {
   await requireAuth();
-  if (!DATE_RE.test(date) || !Number.isFinite(minutes) || minutes < 0 || minutes > 600) return;
-  const db = getDb();
-  const block = db.prepare("SELECT activity, category FROM schedule_blocks WHERE id = ?").get(blockId) as unknown as
-    | BlockRow
-    | undefined;
+  if (!Number.isInteger(blockId) || !DATE_RE.test(date) || !Number.isFinite(minutes) || minutes < 0 || minutes > 600) return;
+  const sql = await getDb();
+  const [block] = await sql<{ activity: string; category: string }[]>`
+    SELECT activity, category FROM schedule_blocks WHERE id = ${blockId}`;
   if (!block) return;
-  db.prepare("DELETE FROM sessions WHERE date = ? AND block_id = ?").run(date, blockId);
   const rounded = Math.round(minutes);
-  if (rounded > 0) {
-    db.prepare("INSERT INTO sessions (date, category, minutes, note, block_id) VALUES (?, ?, ?, ?, ?)").run(
-      date,
-      block.category,
-      rounded,
-      `Plan: ${block.activity} #${blockId}`,
-      blockId,
-    );
-  }
+  await sql.begin(async (tx) => {
+    await tx`DELETE FROM sessions WHERE date = ${date} AND block_id = ${blockId}`;
+    if (rounded > 0) {
+      await tx`
+        INSERT INTO sessions (date, category, minutes, note, block_id)
+        VALUES (${date}, ${block.category}, ${rounded}, ${`Plan: ${block.activity} #${blockId}`}, ${blockId})`;
+    }
+  });
   refreshAll();
 }
 
@@ -90,36 +82,39 @@ export async function addBlock(form: FormData) {
   await requireAuth();
   const b = blockFields(form);
   if (!b) return;
-  const db = getDb();
-  const { next } = db.prepare("SELECT COALESCE(MAX(sort), -1) + 1 AS next FROM schedule_blocks").get() as { next: number };
-  db.prepare(
-    "INSERT INTO schedule_blocks (start_time, end_time, activity, detail, category, sort, suggested_minutes, days, active_from, active_until) VALUES ('', '', ?, ?, ?, ?, ?, ?, ?, ?)",
-  ).run(b.activity, b.detail, b.category, next, b.minutes, b.days, b.from, b.until);
+  const sql = await getDb();
+  await sql`
+    INSERT INTO schedule_blocks (activity, detail, category, sort, suggested_minutes, days, active_from, active_until)
+    VALUES (${b.activity}, ${b.detail}, ${b.category}, (SELECT COALESCE(MAX(sort), -1) + 1 FROM schedule_blocks),
+            ${b.minutes}, ${b.days}, ${b.from}, ${b.until})`;
   refreshAll();
 }
 
 export async function updateBlock(blockId: number, form: FormData) {
   await requireAuth();
   const b = blockFields(form);
-  if (!b) return;
-  getDb()
-    .prepare(
-      "UPDATE schedule_blocks SET activity = ?, detail = ?, category = ?, suggested_minutes = ?, days = ?, active_from = ?, active_until = ? WHERE id = ?",
-    )
-    .run(b.activity, b.detail, b.category, b.minutes, b.days, b.from, b.until, blockId);
+  if (!b || !Number.isInteger(blockId)) return;
+  const sql = await getDb();
+  await sql`
+    UPDATE schedule_blocks SET activity = ${b.activity}, detail = ${b.detail}, category = ${b.category},
+      suggested_minutes = ${b.minutes}, days = ${b.days}, active_from = ${b.from}, active_until = ${b.until}
+    WHERE id = ${blockId}`;
   refreshAll();
 }
 
 /** Replaces the whole plan with the research-based weekly plan. Logged time stays in the study log. */
 export async function loadResearchPlan() {
   await requireAuth();
-  insertPlan(getDb(), PLAN_BLOCKS);
+  const sql = await getDb();
+  await sql.begin((tx) => insertPlan(tx, PLAN_BLOCKS));
   refreshAll();
 }
 
 export async function deleteBlock(blockId: number) {
   await requireAuth();
-  getDb().prepare("DELETE FROM schedule_blocks WHERE id = ?").run(blockId);
+  if (!Number.isInteger(blockId)) return;
+  const sql = await getDb();
+  await sql`DELETE FROM schedule_blocks WHERE id = ${blockId}`;
   refreshAll();
 }
 
@@ -127,7 +122,8 @@ export async function deleteBlock(blockId: number) {
 export async function logLessons(count: number) {
   await requireAuth();
   if (!Number.isInteger(count) || count === 0 || Math.abs(count) > 20) return;
-  getDb().prepare("INSERT INTO lesson_log (date, count) VALUES (?, ?)").run(today(), count);
+  const sql = await getDb();
+  await sql`INSERT INTO lesson_log (date, count) VALUES (${today()}, ${count})`;
   refreshAll();
 }
 
@@ -135,9 +131,10 @@ export async function logLessons(count: number) {
 export async function logSession(category: string, minutes: number, note = "") {
   await requireAuth();
   if (!CATEGORY_KEYS.has(category) || !Number.isFinite(minutes) || minutes <= 0 || minutes > 600) return;
-  getDb()
-    .prepare("INSERT INTO sessions (date, category, minutes, note) VALUES (?, ?, ?, ?)")
-    .run(today(), category, Math.round(minutes * 10) / 10, note.slice(0, 200));
+  const sql = await getDb();
+  await sql`
+    INSERT INTO sessions (date, category, minutes, note)
+    VALUES (${today()}, ${category}, ${Math.round(minutes * 10) / 10}, ${note.slice(0, 200)})`;
   refreshAll();
 }
 
@@ -147,7 +144,9 @@ export async function logSessionForm(form: FormData) {
 
 export async function deleteSession(id: number) {
   await requireAuth();
-  getDb().prepare("DELETE FROM sessions WHERE id = ?").run(id);
+  if (!Number.isInteger(id)) return;
+  const sql = await getDb();
+  await sql`DELETE FROM sessions WHERE id = ${id}`;
   refreshAll();
 }
 
@@ -159,35 +158,39 @@ export async function addTask(form: FormData) {
   const category = str(form, "category");
   const due = str(form, "due");
   if (!title || !TASK_CATEGORIES.has(category)) return;
-  getDb()
-    .prepare("INSERT INTO tasks (title, phase_key, category, due_date, checkpoint, sort) VALUES (?, ?, ?, ?, ?, 99)")
-    .run(title.slice(0, 300), phase, category, DATE_RE.test(due) ? due : null, form.get("checkpoint") ? 1 : 0);
+  const sql = await getDb();
+  await sql`
+    INSERT INTO tasks (title, phase_key, category, due_date, checkpoint, sort)
+    VALUES (${title.slice(0, 300)}, (SELECT key FROM phases WHERE key = ${phase}), ${category},
+            ${DATE_RE.test(due) ? due : null}, ${form.get("checkpoint") ? 1 : 0}, 99)`;
   refreshAll();
 }
 
 export async function setTaskStatus(id: number, status: "todo" | "doing" | "done") {
   await requireAuth();
-  if (!["todo", "doing", "done"].includes(status)) return;
-  getDb()
-    .prepare("UPDATE tasks SET status = ?, done_at = CASE WHEN ? = 'done' THEN datetime('now') ELSE NULL END WHERE id = ?")
-    .run(status, status, id);
+  if (!Number.isInteger(id) || !["todo", "doing", "done"].includes(status)) return;
+  const sql = await getDb();
+  await sql`
+    UPDATE tasks SET status = ${status}, done_at = ${status === "done" ? sql.unsafe(NOW) : null}
+    WHERE id = ${id}`;
   refreshAll();
 }
 
 export async function deleteTask(id: number) {
   await requireAuth();
-  getDb().prepare("DELETE FROM tasks WHERE id = ?").run(id);
+  if (!Number.isInteger(id)) return;
+  const sql = await getDb();
+  await sql`DELETE FROM tasks WHERE id = ${id}`;
   refreshAll();
 }
 
 // ---------- settings ----------
 export async function saveSettings(form: FormData) {
   await requireAuth();
-  const ins = getDb().prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value");
   for (const key of Object.keys(DEFAULT_SETTINGS)) {
     const v = str(form, key);
     if (key === "ui_language" && v !== "de" && v !== "en") continue;
-    if (v) ins.run(key, v.slice(0, 100));
+    if (v) await setSetting(key, v.slice(0, 100));
   }
   refreshAll();
 }
@@ -214,13 +217,13 @@ export async function updateAiSettings(_prev: AiSettingsState, form: FormData): 
   const intent = str(form, "intent");
 
   if (intent === "remove") {
-    deleteSetting("openrouter_api_key");
+    await deleteSetting("openrouter_api_key");
     refreshAll();
     return { ok: true, message: "Key removed from the app." };
   }
 
   if (intent === "test") {
-    const current = openRouterKey();
+    const current = await openRouterKey();
     if (!current) return { ok: false, message: "No key saved yet." };
     const check = await checkKey(current.key);
     return { ok: check.status === "valid", message: describeKeyCheck(check) };
@@ -253,13 +256,13 @@ export async function updateAiSettings(_prev: AiSettingsState, form: FormData): 
         message: "OpenRouter rejected this key, so it was not saved. Check that you copied it completely.",
       };
     }
-    setSetting("openrouter_api_key", key);
+    await setSetting("openrouter_api_key", key);
     keyMessage = ` ${describeKeyCheck(check)}`;
   }
-  if (model) setSetting("ai_model", model);
+  if (model) await setSetting("ai_model", model);
 
   refreshAll();
-  return { ok: true, message: `${getT().t("common.saved")}${keyMessage}` };
+  return { ok: true, message: `${(await getT()).t("common.saved")}${keyMessage}` };
 }
 
 // ---------- writing journal ----------
@@ -272,11 +275,11 @@ export async function submitWriting(_prev: CorrectState, form: FormData): Promis
   await requireAuth();
   const text = str(form, "text");
   const topic = str(form, "topic");
-  if (text.length < 3) return { error: getT().t("write.empty") };
+  if (text.length < 3) return { error: (await getT()).t("write.empty") };
   if (text.length > 4000) return { error: "Text is too long (max 4,000 characters)." };
-  if (!hasApiKey()) return { error: "No API key set. Add your OpenRouter key in the settings." };
+  if (!(await hasApiKey())) return { error: "No API key set. Add your OpenRouter key in the settings." };
 
-  const settings = getSettings();
+  const settings = await getSettings();
   try {
     const c = await correctGerman({
       text,
@@ -284,18 +287,20 @@ export async function submitWriting(_prev: CorrectState, form: FormData): Promis
       level: settings.current_level || "A1",
       explanationLanguage: settings.explanation_language || "English",
     });
-    const db = getDb();
-    const res = db
-      .prepare(
-        "INSERT INTO writings (topic, original, corrected, better_version, summary, cefr) VALUES (?, ?, ?, ?, ?, ?)",
-      )
-      .run(topic, text, c.corrected_text, c.better_version, c.summary, c.cefr_estimate);
-    const writingId = Number(res.lastInsertRowid);
-    const insM = db.prepare(
-      "INSERT INTO mistakes (writing_id, category, original, correction, explanation) VALUES (?, ?, ?, ?, ?)",
-    );
-    for (const e of c.errors) insM.run(writingId, e.category, e.original, e.correction, e.explanation);
-    for (const w of c.new_words.slice(0, 5)) addWord(w, "correction", writingId);
+    const sql = await getDb();
+    const writingId = await sql.begin(async (tx) => {
+      const [{ id }] = await tx<{ id: number }[]>`
+        INSERT INTO writings (topic, original, corrected, better_version, summary, cefr)
+        VALUES (${topic}, ${text}, ${c.corrected_text}, ${c.better_version}, ${c.summary}, ${c.cefr_estimate})
+        RETURNING id`;
+      for (const e of c.errors) {
+        await tx`
+          INSERT INTO mistakes (writing_id, category, original, correction, explanation)
+          VALUES (${id}, ${e.category}, ${e.original}, ${e.correction}, ${e.explanation})`;
+      }
+      return id;
+    });
+    for (const w of c.new_words.slice(0, 5)) await addWord(w, "correction", writingId);
     refreshAll();
     return { writingId };
   } catch (error) {

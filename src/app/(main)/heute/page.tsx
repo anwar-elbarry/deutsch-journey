@@ -12,19 +12,22 @@ import { activityLabel } from "@/lib/i18n";
 
 export default async function TodayPage() {
   await requirePage();
-  const { t, lang } = getT();
+  const { t, lang } = await getT();
   const d0 = today();
-  const settings = getSettings();
+  const settings = await getSettings();
   const goal = num(settings, "daily_goal_minutes", 300);
-  const blocks = blocksForDate(d0);
-  const week = weekPlan(d0);
+  const [blocks, week, logged, sessions, todayByDay] = await Promise.all([
+    blocksForDate(d0),
+    weekPlan(d0),
+    blockMinutes(d0),
+    sessionsForDate(d0),
+    minutesByDay(d0, d0, true),
+  ]);
   const weekSuggested = week.rows.reduce((s, r) => s + r.suggested, 0);
   const weekLogged = week.rows.reduce((s, r) => s + r.logged, 0);
   const newPlanAvailable = settings.plan_version !== PLAN_VERSION;
-  const logged = blockMinutes(d0);
   const done = blocks.filter((b) => (logged.get(b.id) ?? 0) > 0).length;
-  const sessions = sessionsForDate(d0);
-  const germanMin = minutesByDay(d0, d0, true).get(d0) ?? 0;
+  const germanMin = todayByDay.get(d0) ?? 0;
   const suggestedTotal = blocks.reduce((sum, b) => sum + b.suggested_minutes, 0);
   const loggedTotal = blocks.reduce((sum, b) => sum + (logged.get(b.id) ?? 0), 0);
   const pct = suggestedTotal ? Math.min(100, Math.round((loggedTotal / suggestedTotal) * 100)) : 0;

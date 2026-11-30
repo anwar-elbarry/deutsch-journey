@@ -66,11 +66,11 @@ function splitAlternatives(s: string): string[] {
 /** Adds one word typed by hand. */
 export async function addWordManual(_prev: ActionState, form: FormData): Promise<ActionState> {
   await requireAuth();
-  const { t } = getT();
+  const { t } = await getT();
   const german = str(form, "german");
   const english = str(form, "english");
   if (!german || !english) return { error: t("vocab.needBoth") };
-  const added = addWord({
+  const added = await addWord({
     german,
     english,
     arabic: str(form, "arabic"),
@@ -97,16 +97,16 @@ export interface GenerateState {
 /** Asks the AI for cards. Nothing is saved: the cards come back as a preview to check and choose from. */
 export async function generateVocab(_prev: GenerateState, form: FormData): Promise<GenerateState> {
   await requireAuth();
-  const { t } = getT();
+  const { t } = await getT();
   const source = str(form, "source") as CardSource;
   const focus = str(form, "focus") as CardFocus;
   if (!CARD_SOURCES.includes(source)) return { error: "Unknown source." };
-  if (!hasApiKey()) return { error: NO_KEY };
+  if (!(await hasApiKey())) return { error: NO_KEY };
 
   let input = str(form, "input").slice(0, 3000);
   let count = Number(str(form, "count")) || 10;
   if (source === "texts") {
-    input = getWritings(8)
+    input = (await getWritings(8))
       .map((w) => w.corrected)
       .join("\n\n")
       .slice(0, 6000);
@@ -117,7 +117,7 @@ export async function generateVocab(_prev: GenerateState, form: FormData): Promi
   if (source === "words") count = input.split("\n").filter((l) => l.trim()).length;
 
   try {
-    const existing = existingGerman();
+    const existing = await existingGerman();
     const have = new Set(existing.map((g) => g.toLowerCase()));
     const cards = await generateCards({
       source,
@@ -139,7 +139,7 @@ export async function saveCards(cards: WordData[], source: string): Promise<{ ad
   let added = 0;
   const list = Array.isArray(cards) ? cards.slice(0, 60) : [];
   for (const c of list) {
-    if (c && typeof c.german === "string" && typeof c.english === "string" && addWord(c, label)) added++;
+    if (c && typeof c.german === "string" && typeof c.english === "string" && (await addWord(c, label))) added++;
   }
   refreshAll();
   return { added, skipped: list.length - added };
@@ -147,8 +147,8 @@ export async function saveCards(cards: WordData[], source: string): Promise<{ ad
 
 export async function editWord(id: number, word: NewWord): Promise<{ error?: string }> {
   await requireAuth();
-  const { t } = getT();
-  const result = updateWord(id, {
+  const { t } = await getT();
+  const result = await updateWord(id, {
     german: String(word?.german ?? ""),
     english: String(word?.english ?? ""),
     arabic: String(word?.arabic ?? ""),
@@ -164,14 +164,16 @@ export async function editWord(id: number, word: NewWord): Promise<{ error?: str
 
 export async function removeWord(id: number) {
   await requireAuth();
-  deleteWord(id);
+  if (!Number.isInteger(id)) return;
+  await deleteWord(id);
   refreshAll();
 }
 
 export async function gradeCard(vocabId: number, direction: Direction, grade: Grade) {
   await requireAuth();
   if (!GRADES.includes(grade) || !DIRECTIONS.includes(direction)) return;
-  reviewCard(vocabId, direction, grade);
+  if (!Number.isInteger(vocabId)) return;
+  await reviewCard(vocabId, direction, grade);
   // No refresh here: the review screen keeps its own queue and refreshes when the session ends.
 }
 
@@ -185,12 +187,12 @@ export async function createDrill(_prev: ActionState, form: FormData): Promise<A
   await requireAuth();
   const category = str(form, "category");
   if (!(MISTAKE_CATEGORIES as readonly string[]).includes(category)) return { error: "Unknown mistake type." };
-  if (!hasApiKey()) return { error: NO_KEY };
+  if (!(await hasApiKey())) return { error: NO_KEY };
 
   let drillId: number;
   try {
-    const drill = await generateDrill(category, recentMistakes(category));
-    drillId = saveDrill(category, drill.title, drill.rule, drill.items);
+    const drill = await generateDrill(category, await recentMistakes(category));
+    drillId = await saveDrill(category, drill.title, drill.rule, drill.items);
   } catch (error) {
     return aiFailure(error);
   }
@@ -201,9 +203,9 @@ export async function createDrill(_prev: ActionState, form: FormData): Promise<A
 export async function submitDrill(form: FormData) {
   await requireAuth();
   const id = Number(str(form, "drill_id"));
-  const drill = getDrill(id);
+  const drill = await getDrill(id);
   if (!drill) return;
-  completeDrill(
+  await completeDrill(
     id,
     drill.items.map((_, i) => str(form, `answer_${i}`)),
   );
@@ -213,7 +215,7 @@ export async function submitDrill(form: FormData) {
 
 export async function removeDrill(id: number) {
   await requireAuth();
-  deleteDrill(id);
+  if (Number.isInteger(id)) await deleteDrill(id);
   refreshAll();
   redirect("/uebungen");
 }
@@ -221,14 +223,14 @@ export async function removeDrill(id: number) {
 // ---------- weekly review ----------
 export async function createReview(_prev: ActionState, _form: FormData): Promise<ActionState> {
   await requireAuth();
-  if (!hasApiKey()) return { error: NO_KEY };
+  if (!(await hasApiKey())) return { error: NO_KEY };
 
   let reviewId: number;
   try {
-    const stats = weekStats(getSettings());
-    const phase = currentPhase(getPhases());
+    const stats = await weekStats(await getSettings());
+    const phase = currentPhase(await getPhases());
     const review = await generateWeeklyReview(stats, phase?.name ?? "not started");
-    reviewId = saveReview(stats, review);
+    reviewId = await saveReview(stats, review);
   } catch (error) {
     return aiFailure(error);
   }
@@ -239,15 +241,16 @@ export async function createReview(_prev: ActionState, _form: FormData): Promise
 /** Turns one suggested action of a review into a task due in a week. */
 export async function addReviewAction(reviewId: number, index: number) {
   await requireAuth();
-  const review = getReview(reviewId);
+  const review = await getReview(reviewId);
   const action = review?.actions[index];
   if (!review || !action || action.added) return;
   const category = (REVIEW_TASK_CATEGORIES as readonly string[]).includes(action.category) ? action.category : "german";
   const d0 = today();
-  getDb()
-    .prepare("INSERT INTO tasks (title, phase_key, category, due_date, checkpoint, sort) VALUES (?, ?, ?, ?, 0, 99)")
-    .run(action.title.slice(0, 300), currentPhase(getPhases())?.key ?? null, category, addDays(d0, 7));
-  setReviewActions(
+  const sql = await getDb();
+  await sql`
+    INSERT INTO tasks (title, phase_key, category, due_date, checkpoint, sort)
+    VALUES (${action.title.slice(0, 300)}, ${currentPhase(await getPhases())?.key ?? null}, ${category}, ${addDays(d0, 7)}, 0, 99)`;
+  await setReviewActions(
     reviewId,
     review.actions.map((a, i) => (i === index ? { ...a, added: true } : a)),
   );
@@ -256,7 +259,7 @@ export async function addReviewAction(reviewId: number, index: number) {
 
 export async function removeReview(id: number) {
   await requireAuth();
-  deleteReview(id);
+  if (Number.isInteger(id)) await deleteReview(id);
   refreshAll();
   redirect("/rueckblick");
 }

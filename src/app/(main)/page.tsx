@@ -39,33 +39,37 @@ function Countdown({ label, date, t, lang }: { label: string; date: string; t: T
 
 export default async function Dashboard() {
   await requirePage();
-  const { t, lang } = getT();
-  const settings = getSettings();
+  const { t, lang } = await getT();
+  const settings = await getSettings();
   const d0 = today();
   const goal = num(settings, "daily_goal_minutes", 300);
   const streakMin = num(settings, "streak_min_minutes", 60);
 
-  const todayMin = minutesByDay(d0, d0, true).get(d0) ?? 0;
   const weekStart = addDays(d0, -6);
-  const week = minutesByDay(weekStart, d0, true);
+  // Independent queries run at the same time: each one is a round trip to the database.
+  const [week, weekCats, nicos, phases, checkpoint, dueSoon, blocks, logged, s, totalMinutes, vocab, sinceReview] =
+    await Promise.all([
+      minutesByDay(weekStart, d0, true),
+      minutesByCategory(weekStart, d0),
+      nicosStats(settings),
+      getPhases(),
+      nextCheckpoint(),
+      openTasksDueSoon(14),
+      blocksForDate(d0),
+      blockMinutes(d0),
+      streak(streakMin),
+      totalGermanMinutes(),
+      vocabStats(),
+      daysSinceLastReview(),
+    ]);
+  const todayMin = week.get(d0) ?? 0;
   const weekDays = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
   const weekMax = Math.max(goal, ...weekDays.map((d) => week.get(d) ?? 0));
-  const weekTotal = weekDays.reduce((s, d) => s + (week.get(d) ?? 0), 0);
-  const weekCats = minutesByCategory(weekStart, d0);
-  const nicos = nicosStats(settings);
-  const phases = getPhases();
+  const weekTotal = weekDays.reduce((sum, d) => sum + (week.get(d) ?? 0), 0);
   const phase = currentPhase(phases);
-  const checkpoint = nextCheckpoint();
-  const dueSoon = openTasksDueSoon(14);
-  const blocks = blocksForDate(d0);
-  const logged = blockMinutes(d0);
   const checks = blocks.filter((b) => (logged.get(b.id) ?? 0) > 0);
-  const s = streak(streakMin);
-  const totalMinutes = totalGermanMinutes();
   const totalHours = totalMinutes / 60;
-  const vocab = vocabStats();
   const vocabDue = vocab.due + vocab.fresh;
-  const sinceReview = daysSinceLastReview();
   // Suggest the weekly review once there is something to review and the last one is a week old.
   const reviewDue = sinceReview === null ? totalMinutes >= 300 : sinceReview >= 7;
   const catLabel = (k: string) => studyLabel(lang, k, STUDY_CATEGORIES.find((c) => c.key === k)?.label ?? k);

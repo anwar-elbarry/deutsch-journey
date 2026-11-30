@@ -16,7 +16,7 @@ export const viewport: Viewport = {
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   await connection(); // the language comes from the settings in the database
-  const lang = getLang();
+  const lang = await getLang();
   return (
     <html lang={lang}>
       <body>

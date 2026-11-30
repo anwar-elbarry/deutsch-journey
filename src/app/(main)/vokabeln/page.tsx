@@ -9,10 +9,11 @@ import WordList from "@/components/WordList";
 
 export default async function VocabPage() {
   await requirePage();
-  const { t } = getT();
-  const stats = vocabStats();
-  const cards = dueCards();
-  const words = getWords();
+  const { t } = await getT();
+  const stats = await vocabStats();
+  const cards = await dueCards();
+  const words = await getWords();
+  const hasKey = await hasApiKey();
 
   const tiles: [string, number][] = [
     [t("vocab.due"), stats.due],
@@ -39,7 +40,7 @@ export default async function VocabPage() {
 
       <div className="grid grid-2 mt">
         <VocabReview cards={cards} />
-        <VocabCreate hasKey={hasApiKey()} />
+        <VocabCreate hasKey={hasKey} />
       </div>
 
       <div className="card mt">

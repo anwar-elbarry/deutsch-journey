@@ -34,7 +34,7 @@ export async function generateDrill(
   category: string,
   examples: { original: string; correction: string }[],
 ): Promise<GeneratedDrill> {
-  const profile = learnerProfile();
+  const profile = await learnerProfile();
   const system = [
     "You are a German teacher writing short gap-fill exercises that target one type of mistake.",
     ...learnerLines(profile),
@@ -101,7 +101,7 @@ export async function generateCards(opts: {
   /** German entries the learner already has. */
   existing: string[];
 }): Promise<WordData[]> {
-  const profile = learnerProfile();
+  const profile = await learnerProfile();
   const count = Math.max(1, Math.min(MAX_GENERATED_CARDS, Math.round(opts.count)));
   const task: Record<CardSource, string[]> = {
     topic: [
@@ -167,7 +167,7 @@ export interface GeneratedReview {
 }
 
 export async function generateWeeklyReview(stats: WeekStats, currentPhase: string): Promise<GeneratedReview> {
-  const profile = learnerProfile();
+  const profile = await learnerProfile();
   const system = [
     "You are a direct, supportive study coach reviewing one week of a German learner's data.",
     ...learnerLines(profile),

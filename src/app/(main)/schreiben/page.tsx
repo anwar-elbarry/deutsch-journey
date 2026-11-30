@@ -26,13 +26,15 @@ const TOPICS = [
 
 export default async function WritingPage({ searchParams }: { searchParams: Promise<{ id?: string }> }) {
   await requirePage();
-  const { t, lang } = getT();
+  const { t, lang } = await getT();
   const { id } = await searchParams;
-  const settings = getSettings();
-  const writings = getWritings(15);
-  const selected = id ? getWriting(Number(id)) : undefined;
-  const mistakes = selected ? mistakesFor(selected.id) : [];
-  const stats = mistakeStats(30);
+  const settings = await getSettings();
+  const writings = await getWritings(15);
+  const selected = id ? await getWriting(Number(id)) : undefined;
+  const mistakes = selected ? await mistakesFor(selected.id) : [];
+  const stats = await mistakeStats(30);
+  const hasKey = await hasApiKey();
+  const wordCount = await vocabCount();
   const statMax = Math.max(1, ...stats.map((s) => s.n));
   const topic = TOPICS[new Date().getDate() % TOPICS.length];
 
@@ -43,7 +45,7 @@ export default async function WritingPage({ searchParams }: { searchParams: Prom
         <p>{t("write.subtitle", { language: settings.explanation_language || "English" })}</p>
       </div>
 
-      {!hasApiKey() && (
+      {!hasKey && (
         <div className="error-box" style={{ marginBottom: 16 }}>
           {t("write.noKey")} <Link href="/einstellungen">{t("nav.settings")}</Link> {t("write.noKeyEnd")}
         </div>
@@ -118,7 +120,7 @@ export default async function WritingPage({ searchParams }: { searchParams: Prom
           <div className="card">
             <div className="row between">
               <h2>{t("write.vocab")}</h2>
-              <span className="muted small">{t("write.words", { n: vocabCount() })}</span>
+              <span className="muted small">{t("write.words", { n: wordCount })}</span>
             </div>
             <p className="small muted">{t("write.vocabHint")}</p>
             <a className="btn" href="/api/vocab" download>
