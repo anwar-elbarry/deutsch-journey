@@ -3,14 +3,37 @@
 import { useActionState, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { submitWriting, type CorrectState } from "@/app/actions";
+import type { PractiseWord } from "@/lib/vocab";
+import { usesWord } from "@/lib/word-match";
 import { useT } from "./LangProvider";
 
-export default function WritingForm({ suggestedTopic, topics }: { suggestedTopic: string; topics: string[] }) {
+const SHOWN = 5;
+
+export default function WritingForm({
+  suggestedTopic,
+  topics,
+  words,
+}: {
+  suggestedTopic: string;
+  topics: string[];
+  /** The learner's words, most useful first. Five are shown at a time. */
+  words: PractiseWord[];
+}) {
   const router = useRouter();
   const { t } = useT();
   const [state, action, pending] = useActionState<CorrectState, FormData>(submitWriting, {});
   const [topic, setTopic] = useState(suggestedTopic);
   const [text, setText] = useState("");
+  // The first five words at first (same on server and client), other ones on 🎲.
+  const [shown, setShown] = useState<PractiseWord[]>(() => words.slice(0, SHOWN));
+  const used = shown.filter((w) => usesWord(text, w.german));
+
+  const otherWords = () => {
+    const current = new Set(shown.map((w) => w.german));
+    const fresh = words.filter((w) => !current.has(w.german));
+    const pool = [...fresh, ...shown].slice(0, Math.max(SHOWN, fresh.length));
+    setShown([...pool].sort(() => Math.random() - 0.5).slice(0, SHOWN));
+  };
 
   useEffect(() => {
     if (state.writingId) {
@@ -19,7 +42,7 @@ export default function WritingForm({ suggestedTopic, topics }: { suggestedTopic
     }
   }, [state.writingId, router]);
 
-  const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+  const wordCount = text.trim() ? text.trim().split(/\s+/).length : 0;
 
   return (
     <form action={action} className="stack">
@@ -37,6 +60,34 @@ export default function WritingForm({ suggestedTopic, topics }: { suggestedTopic
           </button>
         </div>
       </label>
+      {shown.length > 0 && (
+        <div className="use-words">
+          <div className="row between small">
+            <span>
+              {t("write.useWords")}{" "}
+              <span className="muted">· {t("write.useWordsCount", { n: used.length, total: shown.length })}</span>
+            </span>
+            {words.length > SHOWN && (
+              <button type="button" className="ghost small" title={t("write.otherWords")} onClick={otherWords}>
+                🎲
+              </button>
+            )}
+          </div>
+          <div className="chips">
+            {shown.map((w) => {
+              const on = used.includes(w);
+              return (
+                <span key={w.german} className={`word-chip ${on ? "used" : ""}`} lang="de">
+                  {on ? "✓ " : ""}
+                  <strong>{w.german}</strong> <span lang="en">{w.english}</span>
+                </span>
+              );
+            })}
+          </div>
+          <p className="small muted">{t("write.useWordsHint")}</p>
+          <input type="hidden" name="target_words" value={JSON.stringify(shown.map((w) => w.german))} />
+        </div>
+      )}
       <label>
         {t("write.text")}
         <textarea
@@ -50,8 +101,8 @@ export default function WritingForm({ suggestedTopic, topics }: { suggestedTopic
       </label>
       {state.error && <div className="error-box small">{state.error}</div>}
       <div className="row between">
-        <span className="small muted">{t("write.words", { n: words })}</span>
-        <button className="primary" disabled={pending || words === 0}>
+        <span className="small muted">{t("write.words", { n: wordCount })}</span>
+        <button className="primary" disabled={pending || wordCount === 0}>
           {pending ? t("write.correcting") : t("write.submit")}
         </button>
       </div>

@@ -4,9 +4,10 @@ import { getDb, plain } from "./db";
 import { addDays, today } from "./dates";
 import { schedule, type Grade } from "./srs";
 
-/** New cards introduced per day, so a big batch of new words doesn't arrive all at once. */
+/** New cards introduced per day by default (setting new_cards_per_day), so a big batch of new words doesn't arrive all at once. */
 export const NEW_CARDS_PER_DAY = 20;
-const SESSION_LIMIT = 80;
+export const MAX_NEW_CARDS_PER_DAY = 100;
+const SESSION_LIMIT = 150;
 
 export interface CardState {
   due_date: string | null;
@@ -126,7 +127,8 @@ export async function vocabStats(): Promise<VocabStats> {
  * Cards for today's session in both directions: due reviews first, then new cards up to the daily limit.
  * New cards come German → English first, so a word is recognised before it has to be produced.
  */
-export async function dueCards(): Promise<StudyCard[]> {
+export async function dueCards(newPerDay = NEW_CARDS_PER_DAY): Promise<StudyCard[]> {
+  const limit = Math.min(MAX_NEW_CARDS_PER_DAY, Math.max(0, Math.round(newPerDay)));
   const sql = await getDb();
   const d0 = today();
   const toCard = (r: CardRow & VocabRow): StudyCard => ({
@@ -148,7 +150,7 @@ export async function dueCards(): Promise<StudyCard[]> {
     SELECT COUNT(*)::int AS n FROM (
       SELECT vocab_id, direction FROM vocab_reviews GROUP BY vocab_id, direction HAVING MIN(date) = ${d0}
     ) AS first_seen`;
-  const room = Math.max(0, Math.min(NEW_CARDS_PER_DAY - introducedToday, SESSION_LIMIT - due.length));
+  const room = Math.max(0, Math.min(limit - introducedToday, SESSION_LIMIT - due.length));
   const fresh = (
     await sql<(CardRow & VocabRow)[]>`
       SELECT c.*, v.german, v.meaning, v.alternatives_json, v.arabic, v.plural, v.example
@@ -233,4 +235,26 @@ export async function reviewCard(vocabId: number, direction: Direction, grade: G
       WHERE vocab_id = ${vocabId} AND direction = ${direction}`;
     await tx`INSERT INTO vocab_reviews (vocab_id, direction, date, grade) VALUES (${vocabId}, ${direction}, ${d0}, ${grade})`;
   });
+}
+
+// ---------- words to use in a writing exercise ----------
+export interface PractiseWord {
+  german: string;
+  english: string;
+}
+
+/**
+ * Words worth using in a text: first the ones answered wrongly before, then the ones reviewed
+ * most recently (seen but not yet automatic), then the newest. Writing with them moves them
+ * from "I recognise it" to "I can use it".
+ */
+export async function wordsToPractise(limit = 15): Promise<PractiseWord[]> {
+  const sql = await getDb();
+  const rows = await sql<{ german: string; meaning: string }[]>`
+    SELECT v.german, v.meaning
+    FROM vocab v JOIN vocab_cards c ON c.vocab_id = v.id
+    GROUP BY v.id
+    ORDER BY MAX(c.lapses) > 0 DESC, MAX(c.last_reviewed) DESC NULLS LAST, v.id DESC
+    LIMIT ${limit}`;
+  return rows.map((r) => ({ german: r.german, english: r.meaning }));
 }

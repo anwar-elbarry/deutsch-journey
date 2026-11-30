@@ -204,6 +204,13 @@ const M = {
   "write.history": { de: "Verlauf (history)", en: "History" },
   "write.noTexts": { de: "Noch keine Texte.", en: "No texts yet." },
   "write.topic": { de: "Thema (topic)", en: "Topic" },
+  "write.useWords": { de: "Benutze diese Wörter (use these words)", en: "Try to use these words" },
+  "write.useWordsHint": {
+    de: "Grün = im Text gefunden. Die KI sagt dir in der Korrektur, ob du sie richtig benutzt hast.",
+    en: "Green = found in your text. The correction tells you whether you used them correctly.",
+  },
+  "write.useWordsCount": { de: "{n}/{total} benutzt", en: "{n}/{total} used" },
+  "write.otherWords": { de: "Andere Wörter", en: "Other words" },
   "write.anotherTopic": { de: "Anderes Thema", en: "Another topic" },
   "write.text": { de: "Text", en: "Text" },
   "write.correcting": { de: "Wird korrigiert …", en: "Correcting …" },
@@ -230,6 +237,11 @@ const M = {
   "settings.nicosBefore": {
     de: "Nicos Weg: Lektionen schon vor der App fertig",
     en: "Nicos Weg: lessons finished before using the app",
+  },
+  "settings.newCards": { de: "Neue Karten pro Tag (new cards per day)", en: "New cards per day" },
+  "settings.newCardsHint": {
+    de: "1 Wort = 2 Karten. Mehr neue Karten heute = mehr Wiederholungen in den nächsten Tagen.",
+    en: "1 word = 2 cards. More new cards today means more reviews in the next days.",
   },
   "settings.nicosTarget": { de: "Nicos Weg: finish by", en: "Nicos Weg: finish by" },
   "settings.writing": { de: "Schreiben (writing)", en: "Writing" },

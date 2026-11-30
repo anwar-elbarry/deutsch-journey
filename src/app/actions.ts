@@ -287,11 +287,20 @@ export async function submitWriting(_prev: CorrectState, form: FormData): Promis
   if (text.length > 4000) return { error: "Text is too long (max 4,000 characters)." };
   if (!(await hasApiKey())) return { error: "No API key set. Add your OpenRouter key in the settings." };
 
+  let targetWords: string[] = [];
+  try {
+    const parsed: unknown = JSON.parse(str(form, "target_words") || "[]");
+    if (Array.isArray(parsed)) targetWords = parsed.filter((w): w is string => typeof w === "string").map((w) => w.slice(0, 100)).slice(0, 8);
+  } catch {
+    // ignore a malformed list
+  }
+
   const settings = await getSettings();
   try {
     const c = await correctGerman({
       text,
       topic,
+      targetWords,
       level: settings.current_level || "A1",
       explanationLanguage: settings.explanation_language || "English",
     });

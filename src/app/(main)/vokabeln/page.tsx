@@ -2,7 +2,8 @@ import { requirePage } from "@/lib/auth";
 import { hasApiKey } from "@/lib/ai";
 import { today } from "@/lib/dates";
 import { getT } from "@/lib/lang";
-import { dueCards, getWords, vocabStats } from "@/lib/vocab";
+import { getSettings, num } from "@/lib/queries";
+import { dueCards, getWords, NEW_CARDS_PER_DAY, vocabStats } from "@/lib/vocab";
 import VocabCreate from "@/components/VocabCreate";
 import VocabReview from "@/components/VocabReview";
 import WordList from "@/components/WordList";
@@ -11,7 +12,7 @@ export default async function VocabPage() {
   await requirePage();
   const { t } = await getT();
   const stats = await vocabStats();
-  const cards = await dueCards();
+  const cards = await dueCards(num(await getSettings(), "new_cards_per_day", NEW_CARDS_PER_DAY));
   const words = await getWords();
   const hasKey = await hasApiKey();
 

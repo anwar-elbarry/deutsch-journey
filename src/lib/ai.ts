@@ -203,7 +203,9 @@ const CorrectionSchema = z.object({
 
 export type Correction = z.infer<typeof CorrectionSchema>;
 
-export async function correctGerman(opts: { text: string; topic?: string } & LearnerProfile): Promise<Correction> {
+export async function correctGerman(
+  opts: { text: string; topic?: string; targetWords?: string[] } & LearnerProfile,
+): Promise<Correction> {
   const system = [
     "You are a patient German teacher correcting short daily writing exercises.",
     ...learnerLines(opts),
@@ -211,6 +213,12 @@ export async function correctGerman(opts: { text: string; topic?: string } & Lea
     "List every real error once, in the order it appears. Do not flag stylistic choices that are correct.",
     "If the text has no errors, return an empty errors list and say so in the summary.",
     "Keep better_version at most one level above the learner's level.",
+    ...(opts.targetWords?.length
+      ? [
+          `The learner was asked to use these vocabulary words: ${opts.targetWords.join(", ")}.`,
+          "End the summary with one short sentence saying which of them were used, and whether correctly (article, form, meaning). Do not list them as errors unless they are used wrongly.",
+        ]
+      : []),
   ].join("\n");
   const user = opts.topic ? `Topic: ${opts.topic}\n\nMy text:\n${opts.text}` : `My text:\n${opts.text}`;
   return generateStructured({ schema: CorrectionSchema, name: "german_correction", system, user });

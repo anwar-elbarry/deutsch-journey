@@ -74,6 +74,11 @@ export default async function SettingsPage() {
               {t("settings.nicosTarget")}
               <input type="date" name="nicos_target_date" defaultValue={s.nicos_target_date} />
             </label>
+            <label>
+              {t("settings.newCards")}
+              <input type="number" min={2} max={100} step={2} name="new_cards_per_day" defaultValue={s.new_cards_per_day ?? "20"} />
+              <span className="small muted">{t("settings.newCardsHint")}</span>
+            </label>
           </div>
         </div>
 

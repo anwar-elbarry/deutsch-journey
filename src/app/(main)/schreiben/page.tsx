@@ -4,6 +4,7 @@ import { hasApiKey } from "@/lib/ai";
 import { mistakeLabel } from "@/lib/i18n";
 import { getT } from "@/lib/lang";
 import { getSettings, getWriting, getWritings, mistakeStats, mistakesFor, vocabCount } from "@/lib/queries";
+import { wordsToPractise } from "@/lib/vocab";
 import WritingForm from "@/components/WritingForm";
 
 // Writing prompts stay in German in both interface languages: they are part of the exercise.
@@ -35,6 +36,7 @@ export default async function WritingPage({ searchParams }: { searchParams: Prom
   const stats = await mistakeStats(30);
   const hasKey = await hasApiKey();
   const wordCount = await vocabCount();
+  const practise = await wordsToPractise(15);
   const statMax = Math.max(1, ...stats.map((s) => s.n));
   const topic = TOPICS[new Date().getDate() % TOPICS.length];
 
@@ -55,7 +57,7 @@ export default async function WritingPage({ searchParams }: { searchParams: Prom
         <div className="stack">
           <div className="card">
             <h2>{t("write.newText")}</h2>
-            <WritingForm suggestedTopic={topic} topics={TOPICS} />
+            <WritingForm suggestedTopic={topic} topics={TOPICS} words={practise} />
           </div>
 
           {selected && (

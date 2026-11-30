@@ -218,4 +218,5 @@ export const DEFAULT_SETTINGS: Record<string, string> = {
   current_level: "A1",
   explanation_language: "English",
   ui_language: "de",
+  new_cards_per_day: "20",
 };
