@@ -185,6 +185,14 @@ export async function deleteTask(id: number) {
 }
 
 // ---------- settings ----------
+/** The DE | EN switch in the menu. */
+export async function setLanguage(lang: string) {
+  await requireAuth();
+  if (lang !== "de" && lang !== "en") return;
+  await setSetting("ui_language", lang);
+  refreshAll();
+}
+
 export async function saveSettings(form: FormData) {
   await requireAuth();
   for (const key of Object.keys(DEFAULT_SETTINGS)) {

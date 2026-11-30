@@ -4,6 +4,7 @@ import { useOptimistic, useTransition } from "react";
 import { deleteTask, setTaskStatus } from "@/app/actions";
 import type { Task } from "@/lib/queries";
 import { useT } from "./LangProvider";
+import { showToast } from "./Toaster";
 
 const NEXT: Record<Task["status"], Task["status"]> = { todo: "done", doing: "done", done: "todo" };
 
@@ -21,8 +22,16 @@ export default function TaskRow({ task, categoryLabel, overdue }: { task: Task; 
         disabled={pending}
         onClick={() =>
           start(async () => {
-            const next = NEXT[status];
+            const previous = status;
+            const next = NEXT[previous];
             setStatus(next);
+            // Done tasks disappear from the list, so offer a way back.
+            if (next === "done") {
+              showToast({
+                message: t("tasks.doneToast", { name: task.title }),
+                action: { label: t("common.undo"), run: () => setTaskStatus(task.id, previous) },
+              });
+            }
             await setTaskStatus(task.id, next);
           })
         }

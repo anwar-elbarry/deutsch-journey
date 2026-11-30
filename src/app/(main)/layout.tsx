@@ -1,4 +1,5 @@
 import Nav from "@/components/Nav";
+import Toaster from "@/components/Toaster";
 import { authEnabled, requirePage } from "@/lib/auth";
 import { getT } from "@/lib/lang";
 import { logout } from "@/app/actions";
@@ -18,6 +19,7 @@ export default async function MainLayout({ children }: { children: React.ReactNo
     <div className="shell">
       <Nav logoutButton={logoutButton} />
       <main className="main">{children}</main>
+      <Toaster />
     </div>
   );
 }

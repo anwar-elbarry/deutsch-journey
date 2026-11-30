@@ -16,9 +16,11 @@ const M = {
   "nav.tasks": { de: "Aufgaben", en: "Tasks" },
   "nav.settings": { de: "Einstellungen", en: "Settings" },
   "nav.logout": { de: "Abmelden (log out)", en: "Log out" },
+  "nav.language": { de: "Sprache der App", en: "App language" },
 
   // ---- common ----
   "common.save": { de: "Speichern", en: "Save" },
+  "common.undo": { de: "Rückgängig (undo)", en: "Undo" },
   "common.add": { de: "Hinzufügen", en: "Add" },
   "common.today": { de: "Heute", en: "Today" },
   "common.category": { de: "Kategorie", en: "Category" },
@@ -165,6 +167,7 @@ const M = {
   "tasks.overdue": { de: "überfällig", en: "overdue" },
   "tasks.markInProgress": { de: "Als „in Arbeit“ markieren", en: "Mark as in progress" },
   "tasks.backToTodo": { de: "Zurück zu „offen“", en: "Back to to-do" },
+  "tasks.doneToast": { de: "Erledigt: {name}", en: "Done: {name}" },
   "tasks.confirmDelete": { de: "„{name}“ löschen?", en: "Delete “{name}”?" },
 
   // ---- writing ----
