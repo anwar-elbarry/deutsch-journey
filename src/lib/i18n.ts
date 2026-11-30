@@ -93,8 +93,8 @@ const M = {
   "today.weekLogged": { de: "Eingetragen", en: "Logged" },
   "today.newPlanTitle": { de: "Neuer Wochenplan verfügbar", en: "New weekly plan available" },
   "today.newPlanText": {
-    de: "Based on the research report: about 27 h a week, different per weekday (tutor Tue/Thu/Sat, light Sunday) and per phase (A1→A2, B1 exam prep, B2). Loading it replaces your current blocks; time you already logged is kept.",
-    en: "Based on the research report: about 27 h a week, different per weekday (tutor Tue/Thu/Sat, light Sunday) and per phase (A1→A2, B1 exam prep, B2). Loading it replaces your current blocks; time you already logged is kept.",
+    de: "Based on the research report: about 27 h a week, different per weekday (speaking partner Tue/Thu/Sat, light Sunday) and per phase (A1→A2, B1 exam prep, B2). Loading it replaces your current blocks; time you already logged is kept.",
+    en: "Based on the research report: about 27 h a week, different per weekday (speaking partner Tue/Thu/Sat, light Sunday) and per phase (A1→A2, B1 exam prep, B2). Loading it replaces your current blocks; time you already logged is kept.",
   },
   "today.loadPlan": { de: "Wochenplan laden", en: "Load the weekly plan" },
   "today.loadPlanConfirm": {
@@ -529,6 +529,7 @@ const ACTIVITY_EN: Record<string, string> = {
   "Leichter Input": "Light input",
   "Sprechen (Shadowing + 4/3/2)": "Speaking (shadowing + 4/3/2)",
   Prüfungstraining: "Exam practice",
+  "Sprechen mit Partner": "Speaking with a partner",
   Schreiben: "Writing",
   Hören: "Listening",
   "Laut lesen": "Reading aloud",

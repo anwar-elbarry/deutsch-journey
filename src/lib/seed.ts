@@ -20,7 +20,7 @@ export const PHASES: PhaseSeed[] = [
       { title: "Nicos Weg A1 — 3 lessons a day", category: "german" },
       { title: "Install Anki and start the daily routine", category: "german" },
       { title: "Get a grammar book (Menschen / Schritte international A1)", category: "german" },
-      { title: "Find a tutor (italki / Preply) or a tandem partner", category: "german" },
+      { title: "Find 2–3 regular speaking partners (Discord, Tandem / HelloTalk) who agree to correct you", category: "german" },
       { title: "DW A1 placement test", category: "german", checkpoint: true },
     ],
   },
@@ -31,7 +31,7 @@ export const PHASES: PhaseSeed[] = [
     end: "2027-02-28",
     tasks: [
       { title: "Nicos Weg A2 — 2–3 lessons a day", category: "german" },
-      { title: "Tutor 2× a week", category: "german" },
+      { title: "Speaking partner 3× a week, and send one recorded talk a week to the AI for correction", category: "german" },
       { title: "Book the B1 exam (Goethe / telc) for end of April or May", category: "german" },
       { title: "Contact 5–10 electricians about a Praktikum (May–June)", category: "electrical" },
       { title: "DW A2 placement test", category: "german", checkpoint: true },
@@ -150,7 +150,7 @@ export interface PlanBlock {
   until: string | null;
 }
 
-export const PLAN_VERSION = "4";
+export const PLAN_VERSION = "5";
 
 const P1_END = "2027-02-28"; // A1 → A2
 const P2_START = "2027-03-01"; // B1 exam preparation
@@ -175,7 +175,7 @@ export const PLAN_BLOCKS: PlanBlock[] = [
   { minutes: 70, activity: "Nicos Weg + Grammatik", detail: "2 lessons (finish every exercise, aim ≥ 80%), then the rule and mixed exercises.", category: "nicos", days: "246", from: null, until: P1_END },
   { minutes: 30, activity: "Schreiben", detail: "Timed text (20 min) → AI error list → fix it yourself → rewrite.", category: "schreiben", days: MON_SAT, from: null, until: P1_END },
   { minutes: 80, activity: "Hören & Lesen", detail: "Easy German, Nicos Weg re-watching, graded readers — German you mostly understand.", category: "hoeren", days: MON_SAT, from: null, until: P1_END },
-  { minutes: 50, activity: "Tutor", detail: "DaF tutor. Ask them to let you correct yourself before giving the answer.", category: "sprechen", days: "246", from: null, until: P1_END },
+  { minutes: 50, activity: "Sprechen mit Partner", detail: "Discord or a tandem partner. Ask them to stop you when you make a mistake and let you correct yourself; note your mistakes after.", category: "sprechen", days: "246", from: null, until: P1_END },
   { minutes: 40, activity: "Sprechen (Shadowing + 4/3/2)", detail: "Shadow easy audio 10–15 min, then record a 4/3/2 talk and check it later.", category: "sprechen", days: "135", from: null, until: P1_END },
   { minutes: 20, activity: "Vokabeln (neue Wörter)", detail: "15–20 new words in the evening, before sleep.", category: "anki", days: MON_SAT, from: null, until: P1_END },
 
@@ -184,7 +184,7 @@ export const PLAN_BLOCKS: PlanBlock[] = [
   { minutes: 40, activity: "Grammatik (B2)", detail: "Start B2 grammar now: passive, Konjunktiv II, relative clauses. Keeps you moving while you do B1 mocks.", category: "grammatik", days: MON_SAT, from: B2_GRAMMAR_START, until: P2_END },
   { minutes: 45, activity: "Schreiben", detail: "Goethe B1 writing tasks under time → AI error list → rewrite.", category: "schreiben", days: MON_FRI, from: P2_START, until: P2_END },
   { minutes: 85, activity: "Hören & Lesen", detail: "B1 level: podcasts, news in easy German, graded readers.", category: "hoeren", days: MON_FRI, from: P2_START, until: P2_END },
-  { minutes: 60, activity: "Tutor", detail: "Speaking exam practice: plan together, present a topic, discuss.", category: "sprechen", days: "246", from: P2_START, until: P2_END },
+  { minutes: 60, activity: "Sprechen mit Partner", detail: "B1 speaking exam practice with a partner: plan something together, present a topic, answer questions. Record it.", category: "sprechen", days: "246", from: P2_START, until: P2_END },
   { minutes: 40, activity: "Sprechen (Shadowing + 4/3/2)", detail: "Shadowing, then a recorded 4/3/2 talk on an exam topic.", category: "sprechen", days: "135", from: P2_START, until: P2_END },
   { minutes: 60, activity: "Prüfungstraining", detail: "Goethe Modellsatz Lesen or Hören under time. Note your score (aim ≥ 70).", category: "pruefung", days: "3", from: B2_GRAMMAR_START, until: P2_END },
   { minutes: 150, activity: "Prüfungstraining", detail: "Full timed mock: Lesen + Hören + Schreiben. Replaces today's writing and input.", category: "pruefung", days: "6", from: P2_START, until: P2_END },
@@ -196,7 +196,7 @@ export const PLAN_BLOCKS: PlanBlock[] = [
   { minutes: 45, activity: "Schreiben", detail: "B2 texts (opinion, formal letter) under time → AI error list → rewrite.", category: "schreiben", days: "6", from: P3_START, until: P3_MOCKS_BEFORE },
   { minutes: 95, activity: "Hören & Lesen", detail: "Native content: podcasts, news, YouTube, articles about work and technology.", category: "hoeren", days: MON_FRI, from: P3_START, until: null },
   { minutes: 95, activity: "Hören & Lesen", detail: "Native content: podcasts, news, YouTube, articles about work and technology.", category: "hoeren", days: "6", from: P3_START, until: P3_MOCKS_BEFORE },
-  { minutes: 60, activity: "Tutor", detail: "Discussions and B2 speaking tasks; ask for prompts, not ready answers.", category: "sprechen", days: "246", from: P3_START, until: null },
+  { minutes: 60, activity: "Sprechen mit Partner", detail: "B2 discussions with a partner (give and defend an opinion). Record it and correct the transcript with the AI.", category: "sprechen", days: "246", from: P3_START, until: null },
   { minutes: 40, activity: "Sprechen (Shadowing + 4/3/2)", detail: "Shadowing, then a recorded 4/3/2 talk.", category: "sprechen", days: "135", from: P3_START, until: null },
   { minutes: 180, activity: "Prüfungstraining", detail: "Full Goethe B2 Modellsatz under time. Replaces today's writing and input.", category: "pruefung", days: "6", from: P3_MOCKS, until: null },
   { minutes: 60, activity: "Prüfungstraining", detail: "One B2 module under time (Lesen, Hören or Schreiben). Note the score; aim ≥ 70 before booking on 24 May.", category: "pruefung", days: "3", from: "2027-05-17", until: B2_EXAM },
