@@ -30,6 +30,10 @@ export interface Block {
   activity: string;
   detail: string;
   category: string;
+  /** ISO weekdays the block appears on, e.g. "135" = Monday, Wednesday, Friday. */
+  days: string;
+  active_from: string | null;
+  active_until: string | null;
 }
 
 export interface Session {
@@ -115,9 +119,61 @@ export function openTasksDueSoon(days = 14): Task[] {
 // ---------- daily plan ----------
 export function getBlocks(): Block[] {
   return getDb()
-    .prepare("SELECT id, activity, detail, category, suggested_minutes FROM schedule_blocks ORDER BY sort, id")
+    .prepare(
+      "SELECT id, activity, detail, category, suggested_minutes, days, active_from, active_until FROM schedule_blocks ORDER BY sort, id",
+    )
     .all()
     .map((r) => ({ ...r })) as unknown as Block[]; // plain objects: rows are passed to client components
+}
+
+/** ISO weekday of a YYYY-MM-DD date: 1 = Monday … 7 = Sunday. */
+export function isoWeekday(date: string): number {
+  const [y, m, d] = date.split("-").map(Number);
+  const day = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+  return day === 0 ? 7 : day;
+}
+
+export function isActiveOn(block: Block, date: string): boolean {
+  return (
+    block.days.includes(String(isoWeekday(date))) &&
+    (!block.active_from || block.active_from <= date) &&
+    (!block.active_until || date <= block.active_until)
+  );
+}
+
+/** The blocks of the plan for one day: right weekday and inside the block's period. */
+export function blocksForDate(date: string, all: Block[] = getBlocks()): Block[] {
+  return all.filter((b) => isActiveOn(b, date));
+}
+
+export interface WeekRow {
+  activity: string;
+  category: string;
+  suggested: number;
+  logged: number;
+}
+
+/** The current week (Monday to Sunday): suggested and logged minutes per activity of the plan. */
+export function weekPlan(date: string): { from: string; to: string; rows: WeekRow[] } {
+  const from = addDays(date, 1 - isoWeekday(date));
+  const to = addDays(from, 6);
+  const all = getBlocks();
+  const byId = new Map(all.map((b) => [b.id, b]));
+  const rows = new Map<string, WeekRow>();
+  const row = (b: Pick<Block, "activity" | "category">) => {
+    const r = rows.get(b.activity) ?? { activity: b.activity, category: b.category, suggested: 0, logged: 0 };
+    rows.set(b.activity, r);
+    return r;
+  };
+  for (let i = 0; i < 7; i++) for (const b of blocksForDate(addDays(from, i), all)) row(b).suggested += b.suggested_minutes;
+  const logged = getDb()
+    .prepare("SELECT block_id, SUM(minutes) AS m FROM sessions WHERE block_id IS NOT NULL AND date BETWEEN ? AND ? GROUP BY block_id")
+    .all(from, to) as { block_id: number; m: number }[];
+  for (const l of logged) {
+    const b = byId.get(l.block_id);
+    if (b) row(b).logged += l.m;
+  }
+  return { from, to, rows: [...rows.values()] };
 }
 
 /** Minutes logged today for each block of the daily plan. A block counts as done once time is logged. */

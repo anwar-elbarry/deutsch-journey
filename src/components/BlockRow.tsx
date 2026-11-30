@@ -2,10 +2,11 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { deleteBlock, logBlockTime, updateBlock } from "@/app/actions";
-import { formatMinutes } from "@/lib/dates";
+import { formatDate, formatMinutes } from "@/lib/dates";
 import { activityLabel } from "@/lib/i18n";
 import type { Block } from "@/lib/queries";
 import { useT } from "./LangProvider";
+import ScheduleFields, { weekdayNames } from "./ScheduleFields";
 
 interface Props {
   block: Block;
@@ -67,6 +68,7 @@ export default function BlockRow({ block, logged, date, categories }: Props) {
             {t("today.detail")}
             <input name="detail" defaultValue={block.detail} />
           </label>
+          <ScheduleFields days={block.days} from={block.active_from} until={block.active_until} />
           <div className="row">
             <button className="primary" disabled={pending}>
               {t("common.save")}
@@ -104,7 +106,15 @@ export default function BlockRow({ block, logged, date, categories }: Props) {
           </span>
         </div>
         {block.detail && <div className="small muted">{block.detail}</div>}
-        <div className="suggested">{t("today.suggested", { time: formatMinutes(suggested) })}</div>
+        <div className="suggested">
+          {t("today.suggested", { time: formatMinutes(suggested) })}
+          {block.days !== "1234567" && (
+            <span className="muted"> · {[...block.days].map((d) => weekdayNames(lang)[Number(d) - 1]).join(" ")}</span>
+          )}
+          {block.active_until && (
+            <span className="muted"> · {t("today.untilDate", { date: formatDate(block.active_until, lang) })}</span>
+          )}
+        </div>
 
         <form
           className="log-row"

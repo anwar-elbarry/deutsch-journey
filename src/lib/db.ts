@@ -2,7 +2,7 @@ import "server-only";
 import { DatabaseSync } from "node:sqlite";
 import fs from "node:fs";
 import path from "node:path";
-import { DAILY_BLOCKS, DEFAULT_SETTINGS, PHASES } from "./seed";
+import { DEFAULT_SETTINGS, PHASES, PLAN_BLOCKS, PLAN_VERSION, type PlanBlock } from "./seed";
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS settings (
@@ -139,6 +139,10 @@ const ADDED_COLUMNS: { table: string; column: string; definition: string }[] = [
   // Daily plan without clock times: each block has a suggested duration, and the time actually spent is logged.
   { table: "schedule_blocks", column: "suggested_minutes", definition: "INTEGER" },
   { table: "sessions", column: "block_id", definition: "INTEGER" },
+  // Weekly plan: on which weekdays a block appears (ISO 1–7), and in which period.
+  { table: "schedule_blocks", column: "days", definition: "TEXT NOT NULL DEFAULT '1234567'" },
+  { table: "schedule_blocks", column: "active_from", definition: "TEXT" },
+  { table: "schedule_blocks", column: "active_until", definition: "TEXT" },
   { table: "vocab", column: "arabic", definition: "TEXT NOT NULL DEFAULT ''" },
   { table: "vocab", column: "plural", definition: "TEXT NOT NULL DEFAULT ''" },
   { table: "vocab", column: "example", definition: "TEXT NOT NULL DEFAULT ''" },
@@ -169,6 +173,18 @@ function migrate(db: DatabaseSync) {
   `);
 }
 
+/** Replaces the whole weekly plan. Time already logged stays in the study log. */
+export function insertPlan(db: DatabaseSync, blocks: PlanBlock[]) {
+  db.exec("DELETE FROM schedule_blocks");
+  const ins = db.prepare(
+    "INSERT INTO schedule_blocks (start_time, end_time, activity, detail, category, sort, suggested_minutes, days, active_from, active_until) VALUES ('', '', ?, ?, ?, ?, ?, ?, ?, ?)",
+  );
+  blocks.forEach((b, i) => ins.run(b.activity, b.detail, b.category, i, b.minutes, b.days, b.from, b.until));
+  db.prepare("INSERT INTO settings (key, value) VALUES ('plan_version', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(
+    PLAN_VERSION,
+  );
+}
+
 function seed(db: DatabaseSync) {
   const hasPhases = db.prepare("SELECT COUNT(*) AS n FROM phases").get() as { n: number };
   if (hasPhases.n === 0) {
@@ -183,10 +199,7 @@ function seed(db: DatabaseSync) {
   }
   const hasBlocks = db.prepare("SELECT COUNT(*) AS n FROM schedule_blocks").get() as { n: number };
   if (hasBlocks.n === 0) {
-    const ins = db.prepare(
-      "INSERT INTO schedule_blocks (start_time, end_time, activity, detail, category, sort, suggested_minutes) VALUES ('', '', ?, ?, ?, ?, ?)",
-    );
-    DAILY_BLOCKS.forEach((b, i) => ins.run(b.activity, b.detail, b.category, i, b.minutes));
+    insertPlan(db, PLAN_BLOCKS);
   }
   const insSetting = db.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)");
   for (const [k, v] of Object.entries(DEFAULT_SETTINGS)) insSetting.run(k, v);

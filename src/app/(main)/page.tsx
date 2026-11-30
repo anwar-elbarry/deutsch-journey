@@ -7,7 +7,7 @@ import { daysSinceLastReview } from "@/lib/learning";
 import { vocabStats } from "@/lib/vocab";
 import {
   currentPhase,
-  getBlocks,
+  blocksForDate,
   blockMinutes,
   getPhases,
   getSettings,
@@ -57,8 +57,9 @@ export default async function Dashboard() {
   const phase = currentPhase(phases);
   const checkpoint = nextCheckpoint();
   const dueSoon = openTasksDueSoon(14);
-  const blocks = getBlocks();
-  const checks = [...blockMinutes(d0).values()].filter((m) => m > 0);
+  const blocks = blocksForDate(d0);
+  const logged = blockMinutes(d0);
+  const checks = blocks.filter((b) => (logged.get(b.id) ?? 0) > 0);
   const s = streak(streakMin);
   const totalMinutes = totalGermanMinutes();
   const totalHours = totalMinutes / 60;

@@ -319,3 +319,17 @@ input.answer { width: 100%; font-size: 21px; padding: 14px 20px; text-align: cen
 .drill-list { margin: 16px 0; padding-left: 24px; display: flex; flex-direction: column; gap: 16px; line-height: 2.1; }
 input.gap { width: 150px; max-width: 60vw; padding: 4px 12px; margin: 0 4px; border-style: dashed; font-size: 16px; }
 .plain-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+
+/* ---------- weekly plan ---------- */
+.day-picker { border: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.day-picker legend { font-size: 14px; color: var(--muted); margin-bottom: 6px; padding: 0; }
+label.day-toggle { flex-direction: row; align-items: center; gap: 0; cursor: pointer; }
+label.day-toggle input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+label.day-toggle span {
+  display: inline-block; min-width: 44px; text-align: center; padding: 6px 10px; border-radius: 9999px;
+  border: 1px solid var(--steel); font-size: 12px; color: var(--text);
+}
+label.day-toggle input:checked + span { background: var(--text); color: var(--surface); border-color: var(--text); }
+label.day-toggle input:focus-visible + span { outline: 2px solid var(--action-blue); outline-offset: 2px; }
+.grid-plan { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); align-items: start; }
+@media (max-width: 900px) { .grid-plan { grid-template-columns: 1fr; } }

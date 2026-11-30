@@ -130,15 +130,69 @@ export const STUDY_CATEGORIES = [
 
 export type StudyCategory = (typeof STUDY_CATEGORIES)[number]["key"];
 
-/** The default daily plan, in order. `minutes` is the suggested time; the real time is logged each day. */
-export const DAILY_BLOCKS: { minutes: number; activity: string; detail: string; category: StudyCategory }[] = [
-  { minutes: 90, activity: "Nicos Weg", detail: "2–3 lessons with all the exercises", category: "nicos" },
-  { minutes: 30, activity: "Grammatik", detail: "Today's grammar point (book + exercises)", category: "grammatik" },
-  { minutes: 20, activity: "Vokabeln", detail: "Review the due cards in the vocabulary trainer", category: "anki" },
-  { minutes: 25, activity: "Schreiben", detail: "5–10 sentences, corrected by the AI", category: "schreiben" },
-  { minutes: 45, activity: "Hören", detail: "Easy German (with subtitles) or a podcast", category: "hoeren" },
-  { minutes: 15, activity: "Laut lesen", detail: "Read a short text aloud (pronunciation)", category: "lesen" },
-  { minutes: 60, activity: "Sprechen", detail: "Discord / tutor / tandem partner", category: "sprechen" },
+/**
+ * The default weekly plan, from the research report "Best way to learn a language" (about 27 h a week).
+ * `days` lists ISO weekdays (1 = Monday … 7 = Sunday). `from` / `until` limit a block to one phase of the plan:
+ * Dec–Feb (A1 → A2), Mar–early May (B1 exam preparation), then B2. Six full days and a light Sunday.
+ * `minutes` is the suggested time; the time really spent is logged each day.
+ */
+export interface PlanBlock {
+  minutes: number;
+  activity: string;
+  detail: string;
+  category: StudyCategory;
+  days: string;
+  from: string | null;
+  until: string | null;
+}
+
+export const PLAN_VERSION = "2";
+
+const P1_END = "2027-02-28"; // A1 → A2
+const P2_START = "2027-03-01"; // B1 exam preparation
+const P2_END = "2027-05-04"; // Goethe B1 exam session 3–4 May 2027
+const P3_START = "2027-05-05"; // B2
+const P3_MOCKS_BEFORE = "2027-06-30";
+const P3_MOCKS = "2027-07-01"; // weekly B2 mocks from July
+const MON_FRI = "12345";
+const MON_SAT = "123456";
+const EVERY_DAY = "1234567";
+
+export const PLAN_BLOCKS: PlanBlock[] = [
+  // every phase
+  { minutes: 20, activity: "Vokabeln (Wiederholung)", detail: "Due cards in both directions, first thing in the morning.", category: "anki", days: EVERY_DAY, from: null, until: null },
+
+  // Phase 1: December – February (A1 → A2), about 27 h a week
+  { minutes: 70, activity: "Nicos Weg + Grammatik", detail: "2 lessons, then the rule explained and mixed exercises.", category: "nicos", days: MON_SAT, from: null, until: P1_END },
+  { minutes: 30, activity: "Schreiben", detail: "Timed text (20 min) → AI error list → fix it yourself → rewrite.", category: "schreiben", days: MON_SAT, from: null, until: P1_END },
+  { minutes: 80, activity: "Hören & Lesen", detail: "Easy German, Nicos Weg re-watching, graded readers — German you mostly understand.", category: "hoeren", days: MON_SAT, from: null, until: P1_END },
+  { minutes: 50, activity: "Tutor", detail: "DaF tutor. Ask them to let you correct yourself before giving the answer.", category: "sprechen", days: "246", from: null, until: P1_END },
+  { minutes: 40, activity: "Sprechen (Shadowing + 4/3/2)", detail: "Shadow easy audio 10–15 min, then record a 4/3/2 talk and check it later.", category: "sprechen", days: "135", from: null, until: P1_END },
+  { minutes: 20, activity: "Vokabeln (neue Wörter)", detail: "15–20 new words in the evening, before sleep.", category: "anki", days: MON_SAT, from: null, until: P1_END },
+
+  // Phase 2: March – 4 May (B1 exam preparation), about 27–28 h a week
+  { minutes: 40, activity: "Nicos Weg + Grammatik", detail: "Finish B1 lessons; repeat the grammar you get wrong in mocks.", category: "nicos", days: MON_SAT, from: P2_START, until: P2_END },
+  { minutes: 45, activity: "Schreiben", detail: "Goethe B1 writing tasks under time → AI error list → rewrite.", category: "schreiben", days: MON_FRI, from: P2_START, until: P2_END },
+  { minutes: 85, activity: "Hören & Lesen", detail: "B1 level: podcasts, news in easy German, graded readers.", category: "hoeren", days: MON_FRI, from: P2_START, until: P2_END },
+  { minutes: 60, activity: "Tutor", detail: "Speaking exam practice: plan together, present a topic, discuss.", category: "sprechen", days: "246", from: P2_START, until: P2_END },
+  { minutes: 40, activity: "Sprechen (Shadowing + 4/3/2)", detail: "Shadowing, then a recorded 4/3/2 talk on an exam topic.", category: "sprechen", days: "135", from: P2_START, until: P2_END },
+  { minutes: 60, activity: "Prüfungstraining", detail: "Goethe Modellsatz Lesen or Hören under time. Note your score (aim ≥ 70).", category: "pruefung", days: "3", from: P2_START, until: P2_END },
+  { minutes: 150, activity: "Prüfungstraining", detail: "Full timed mock: Lesen + Hören + Schreiben. Replaces today's writing and input.", category: "pruefung", days: "6", from: P2_START, until: P2_END },
+  { minutes: 20, activity: "Vokabeln (neue Wörter)", detail: "15–20 new words in the evening, before sleep.", category: "anki", days: MON_SAT, from: P2_START, until: P2_END },
+
+  // Phase 3: from 5 May (B2), about 27–28 h a week
+  { minutes: 30, activity: "Grammatik (B2)", detail: "Passive, Konjunktiv II, relative clauses, connectors — rule + exercises.", category: "grammatik", days: MON_SAT, from: P3_START, until: null },
+  { minutes: 45, activity: "Schreiben", detail: "B2 texts (opinion, formal letter) under time → AI error list → rewrite.", category: "schreiben", days: MON_FRI, from: P3_START, until: null },
+  { minutes: 45, activity: "Schreiben", detail: "B2 texts (opinion, formal letter) under time → AI error list → rewrite.", category: "schreiben", days: "6", from: P3_START, until: P3_MOCKS_BEFORE },
+  { minutes: 95, activity: "Hören & Lesen", detail: "Native content: podcasts, news, YouTube, articles about work and technology.", category: "hoeren", days: MON_FRI, from: P3_START, until: null },
+  { minutes: 95, activity: "Hören & Lesen", detail: "Native content: podcasts, news, YouTube, articles about work and technology.", category: "hoeren", days: "6", from: P3_START, until: P3_MOCKS_BEFORE },
+  { minutes: 60, activity: "Tutor", detail: "Discussions and B2 speaking tasks; ask for prompts, not ready answers.", category: "sprechen", days: "246", from: P3_START, until: null },
+  { minutes: 40, activity: "Sprechen (Shadowing + 4/3/2)", detail: "Shadowing, then a recorded 4/3/2 talk.", category: "sprechen", days: "135", from: P3_START, until: null },
+  { minutes: 180, activity: "Prüfungstraining", detail: "Goethe B2 Modellsatz under time. Replaces today's writing and input.", category: "pruefung", days: "6", from: P3_MOCKS, until: null },
+  { minutes: 15, activity: "Vokabeln (neue Wörter)", detail: "15 new words in the evening, before sleep.", category: "anki", days: MON_SAT, from: P3_START, until: null },
+
+  // Sunday: light day
+  { minutes: 45, activity: "Leichter Input", detail: "Something easy and fun in German. Rest day.", category: "hoeren", days: "7", from: null, until: null },
 ];
 
 export const DEFAULT_SETTINGS: Record<string, string> = {

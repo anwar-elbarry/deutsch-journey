@@ -3,14 +3,14 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { getDb } from "@/lib/db";
+import { getDb, insertPlan } from "@/lib/db";
 import { today } from "@/lib/dates";
 import { AUTH_COOKIE, checkPassword, requireAuth, sessionToken } from "@/lib/auth";
 import { correctGerman, CorrectionError, hasApiKey, openRouterKey } from "@/lib/ai";
 import { checkKey, listModels, type KeyCheck } from "@/lib/openrouter";
 import { getT } from "@/lib/lang";
 import { deleteSetting, getSettings, setSetting } from "@/lib/queries";
-import { DEFAULT_SETTINGS, STUDY_CATEGORIES } from "@/lib/seed";
+import { DEFAULT_SETTINGS, PLAN_BLOCKS, STUDY_CATEGORIES } from "@/lib/seed";
 import { addWord } from "@/lib/vocab";
 
 const CATEGORY_KEYS = new Set<string>(STUDY_CATEGORIES.map((c) => c.key));
@@ -77,8 +77,13 @@ function blockFields(form: FormData) {
   const activity = str(form, "activity").slice(0, 80);
   const category = str(form, "category");
   const minutes = Math.round(Number(str(form, "minutes")));
-  if (!activity || !CATEGORY_KEYS.has(category) || !Number.isFinite(minutes) || minutes < 5 || minutes > 600) return null;
-  return { activity, category, minutes, detail: str(form, "detail").slice(0, 200) };
+  // Weekdays come from checkboxes named day1 … day7 (ISO: 1 = Monday).
+  const days = ["1", "2", "3", "4", "5", "6", "7"].filter((d) => form.get(`day${d}`)).join("");
+  const from = str(form, "active_from");
+  const until = str(form, "active_until");
+  if (!activity || !CATEGORY_KEYS.has(category) || !Number.isFinite(minutes) || minutes < 5 || minutes > 600 || !days) return null;
+  if ((from && !DATE_RE.test(from)) || (until && !DATE_RE.test(until)) || (from && until && from > until)) return null;
+  return { activity, category, minutes, detail: str(form, "detail").slice(0, 200), days, from: from || null, until: until || null };
 }
 
 export async function addBlock(form: FormData) {
@@ -88,8 +93,8 @@ export async function addBlock(form: FormData) {
   const db = getDb();
   const { next } = db.prepare("SELECT COALESCE(MAX(sort), -1) + 1 AS next FROM schedule_blocks").get() as { next: number };
   db.prepare(
-    "INSERT INTO schedule_blocks (start_time, end_time, activity, detail, category, sort, suggested_minutes) VALUES ('', '', ?, ?, ?, ?, ?)",
-  ).run(b.activity, b.detail, b.category, next, b.minutes);
+    "INSERT INTO schedule_blocks (start_time, end_time, activity, detail, category, sort, suggested_minutes, days, active_from, active_until) VALUES ('', '', ?, ?, ?, ?, ?, ?, ?, ?)",
+  ).run(b.activity, b.detail, b.category, next, b.minutes, b.days, b.from, b.until);
   refreshAll();
 }
 
@@ -98,8 +103,17 @@ export async function updateBlock(blockId: number, form: FormData) {
   const b = blockFields(form);
   if (!b) return;
   getDb()
-    .prepare("UPDATE schedule_blocks SET activity = ?, detail = ?, category = ?, suggested_minutes = ? WHERE id = ?")
-    .run(b.activity, b.detail, b.category, b.minutes, blockId);
+    .prepare(
+      "UPDATE schedule_blocks SET activity = ?, detail = ?, category = ?, suggested_minutes = ?, days = ?, active_from = ?, active_until = ? WHERE id = ?",
+    )
+    .run(b.activity, b.detail, b.category, b.minutes, b.days, b.from, b.until, blockId);
+  refreshAll();
+}
+
+/** Replaces the whole plan with the research-based weekly plan. Logged time stays in the study log. */
+export async function loadResearchPlan() {
+  await requireAuth();
+  insertPlan(getDb(), PLAN_BLOCKS);
   refreshAll();
 }
 

@@ -2,10 +2,13 @@ import { requirePage } from "@/lib/auth";
 import { formatDate, formatMinutes, today, weekday } from "@/lib/dates";
 import { sessionNote, studyLabel } from "@/lib/i18n";
 import { getT } from "@/lib/lang";
-import { blockMinutes, getBlocks, getSettings, minutesByDay, num, sessionsForDate } from "@/lib/queries";
-import { STUDY_CATEGORIES } from "@/lib/seed";
+import { blockMinutes, blocksForDate, getSettings, minutesByDay, num, sessionsForDate, weekPlan } from "@/lib/queries";
+import { PLAN_VERSION, STUDY_CATEGORIES } from "@/lib/seed";
 import { addBlock } from "@/app/actions";
 import BlockRow from "@/components/BlockRow";
+import LoadPlanButton from "@/components/LoadPlanButton";
+import ScheduleFields from "@/components/ScheduleFields";
+import { activityLabel } from "@/lib/i18n";
 
 export default async function TodayPage() {
   await requirePage();
@@ -13,7 +16,11 @@ export default async function TodayPage() {
   const d0 = today();
   const settings = getSettings();
   const goal = num(settings, "daily_goal_minutes", 300);
-  const blocks = getBlocks();
+  const blocks = blocksForDate(d0);
+  const week = weekPlan(d0);
+  const weekSuggested = week.rows.reduce((s, r) => s + r.suggested, 0);
+  const weekLogged = week.rows.reduce((s, r) => s + r.logged, 0);
+  const newPlanAvailable = settings.plan_version !== PLAN_VERSION;
   const logged = blockMinutes(d0);
   const done = blocks.filter((b) => (logged.get(b.id) ?? 0) > 0).length;
   const sessions = sessionsForDate(d0);
@@ -39,7 +46,15 @@ export default async function TodayPage() {
         </p>
       </div>
 
-      <div className="grid grid-2">
+      {newPlanAvailable && (
+        <div className="card" style={{ marginBottom: 20 }}>
+          <h2>{t("today.newPlanTitle")}</h2>
+          <p className="small muted">{t("today.newPlanText")}</p>
+          <LoadPlanButton primary />
+        </div>
+      )}
+
+      <div className="grid grid-plan">
         <div className="card">
           <h2>{t("today.plan")}</h2>
           <p className="small muted">
@@ -78,6 +93,7 @@ export default async function TodayPage() {
                 {t("today.detail")}
                 <input name="detail" placeholder={t("common.optional")} />
               </label>
+              <ScheduleFields />
               <div>
                 <button className="primary">{t("common.save")}</button>
               </div>
@@ -85,6 +101,7 @@ export default async function TodayPage() {
           </details>
         </div>
 
+        <div className="stack" style={{ gap: 20 }}>
         <div className="card">
           <h2>{t("today.logged")}</h2>
           {sessions.length === 0 ? (
@@ -103,6 +120,43 @@ export default async function TodayPage() {
             </table>
           )}
           <p className="small muted mt">{t("today.tip", { min: num(settings, "streak_min_minutes", 60) })}</p>
+        </div>
+
+        <div className="card">
+          <h2>{t("today.week")}</h2>
+          <p className="small muted">
+            {t("today.weekTotal", { suggested: formatMinutes(weekSuggested), logged: formatMinutes(weekLogged) })}
+          </p>
+          <table>
+            <thead>
+              <tr>
+                <th>{t("today.activity")}</th>
+                <th style={{ textAlign: "right" }}>{t("today.weekSuggested")}</th>
+                <th style={{ textAlign: "right" }}>{t("today.weekLogged")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {week.rows.map((r) => (
+                <tr key={r.activity}>
+                  <td>{activityLabel(lang, r.activity)}</td>
+                  <td style={{ textAlign: "right", whiteSpace: "nowrap" }} className="muted">
+                    {formatMinutes(r.suggested)}
+                  </td>
+                  <td style={{ textAlign: "right", whiteSpace: "nowrap" }} className={r.logged >= r.suggested && r.suggested > 0 ? "logged-ok" : ""}>
+                    {r.logged > 0 ? formatMinutes(r.logged) : "–"}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {!newPlanAvailable && (
+            <details className="mt">
+              <summary className="small">{t("today.resetPlan")}</summary>
+              <p className="small muted mt">{t("today.resetPlanText")}</p>
+              <LoadPlanButton />
+            </details>
+          )}
+        </div>
         </div>
       </div>
     </>
