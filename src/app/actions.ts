@@ -45,47 +45,61 @@ export async function logout() {
 }
 
 // ---------- daily plan ----------
-export async function toggleBlock(blockId: number, date: string) {
+interface BlockRow {
+  activity: string;
+  category: string;
+}
+
+/** Sets the time spent today on one block of the daily plan. 0 removes it. */
+export async function logBlockTime(blockId: number, date: string, minutes: number) {
   await requireAuth();
-  if (!DATE_RE.test(date)) return;
+  if (!DATE_RE.test(date) || !Number.isFinite(minutes) || minutes < 0 || minutes > 600) return;
   const db = getDb();
-  const block = db.prepare("SELECT * FROM schedule_blocks WHERE id = ?").get(blockId) as
-    | { start_time: string; end_time: string; activity: string; category: string }
+  const block = db.prepare("SELECT activity, category FROM schedule_blocks WHERE id = ?").get(blockId) as unknown as
+    | BlockRow
     | undefined;
   if (!block) return;
-  // Ticking a block also logs its planned duration as a study session (unticking removes it).
-  const tag = `Plan: ${block.activity} #${blockId}`;
-  const exists = db.prepare("SELECT 1 FROM day_checks WHERE date = ? AND block_id = ?").get(date, blockId);
-  if (exists) {
-    db.prepare("DELETE FROM day_checks WHERE date = ? AND block_id = ?").run(date, blockId);
-    db.prepare("DELETE FROM sessions WHERE date = ? AND note = ?").run(date, tag);
-  } else {
-    db.prepare("INSERT INTO day_checks (date, block_id) VALUES (?, ?)").run(date, blockId);
-    const [sh, sm] = block.start_time.split(":").map(Number);
-    const [eh, em] = block.end_time.split(":").map(Number);
-    const minutes = eh * 60 + em - (sh * 60 + sm);
-    if (minutes > 0) {
-      db.prepare("INSERT INTO sessions (date, category, minutes, note) VALUES (?, ?, ?, ?)").run(
-        date,
-        block.category,
-        minutes,
-        tag,
-      );
-    }
+  db.prepare("DELETE FROM sessions WHERE date = ? AND block_id = ?").run(date, blockId);
+  const rounded = Math.round(minutes);
+  if (rounded > 0) {
+    db.prepare("INSERT INTO sessions (date, category, minutes, note, block_id) VALUES (?, ?, ?, ?, ?)").run(
+      date,
+      block.category,
+      rounded,
+      `Plan: ${block.activity} #${blockId}`,
+      blockId,
+    );
   }
   refreshAll();
 }
 
+function blockFields(form: FormData) {
+  const activity = str(form, "activity").slice(0, 80);
+  const category = str(form, "category");
+  const minutes = Math.round(Number(str(form, "minutes")));
+  if (!activity || !CATEGORY_KEYS.has(category) || !Number.isFinite(minutes) || minutes < 5 || minutes > 600) return null;
+  return { activity, category, minutes, detail: str(form, "detail").slice(0, 200) };
+}
+
 export async function addBlock(form: FormData) {
   await requireAuth();
-  const start = str(form, "start");
-  const end = str(form, "end");
-  const activity = str(form, "activity");
-  const category = str(form, "category");
-  if (!activity || !/^\d{2}:\d{2}$/.test(start) || !/^\d{2}:\d{2}$/.test(end) || !CATEGORY_KEYS.has(category)) return;
+  const b = blockFields(form);
+  if (!b) return;
+  const db = getDb();
+  const { next } = db.prepare("SELECT COALESCE(MAX(sort), -1) + 1 AS next FROM schedule_blocks").get() as { next: number };
+  db.prepare(
+    "INSERT INTO schedule_blocks (start_time, end_time, activity, detail, category, sort, suggested_minutes) VALUES ('', '', ?, ?, ?, ?, ?)",
+  ).run(b.activity, b.detail, b.category, next, b.minutes);
+  refreshAll();
+}
+
+export async function updateBlock(blockId: number, form: FormData) {
+  await requireAuth();
+  const b = blockFields(form);
+  if (!b) return;
   getDb()
-    .prepare("INSERT INTO schedule_blocks (start_time, end_time, activity, detail, category) VALUES (?, ?, ?, ?, ?)")
-    .run(start, end, activity, str(form, "detail"), category);
+    .prepare("UPDATE schedule_blocks SET activity = ?, detail = ?, category = ?, suggested_minutes = ? WHERE id = ?")
+    .run(b.activity, b.detail, b.category, b.minutes, blockId);
   refreshAll();
 }
 

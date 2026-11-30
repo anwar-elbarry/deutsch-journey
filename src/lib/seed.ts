@@ -130,14 +130,15 @@ export const STUDY_CATEGORIES = [
 
 export type StudyCategory = (typeof STUDY_CATEGORIES)[number]["key"];
 
-export const DAILY_BLOCKS: { start: string; end: string; activity: string; detail: string; category: StudyCategory }[] = [
-  { start: "09:00", end: "10:30", activity: "Nicos Weg", detail: "2–3 lessons with all the exercises", category: "nicos" },
-  { start: "10:45", end: "11:15", activity: "Grammatik", detail: "Today's grammar point (book + exercises)", category: "grammatik" },
-  { start: "11:15", end: "11:35", activity: "Vokabeln", detail: "Review the due cards in the vocabulary trainer", category: "anki" },
-  { start: "11:35", end: "12:00", activity: "Schreiben", detail: "5–10 sentences, corrected by the AI", category: "schreiben" },
-  { start: "14:00", end: "14:45", activity: "Hören", detail: "Easy German (with subtitles) or a podcast", category: "hoeren" },
-  { start: "14:45", end: "15:00", activity: "Laut lesen", detail: "Read a short text aloud (pronunciation)", category: "lesen" },
-  { start: "17:00", end: "18:00", activity: "Sprechen", detail: "Discord / tutor / tandem partner", category: "sprechen" },
+/** The default daily plan, in order. `minutes` is the suggested time; the real time is logged each day. */
+export const DAILY_BLOCKS: { minutes: number; activity: string; detail: string; category: StudyCategory }[] = [
+  { minutes: 90, activity: "Nicos Weg", detail: "2–3 lessons with all the exercises", category: "nicos" },
+  { minutes: 30, activity: "Grammatik", detail: "Today's grammar point (book + exercises)", category: "grammatik" },
+  { minutes: 20, activity: "Vokabeln", detail: "Review the due cards in the vocabulary trainer", category: "anki" },
+  { minutes: 25, activity: "Schreiben", detail: "5–10 sentences, corrected by the AI", category: "schreiben" },
+  { minutes: 45, activity: "Hören", detail: "Easy German (with subtitles) or a podcast", category: "hoeren" },
+  { minutes: 15, activity: "Laut lesen", detail: "Read a short text aloud (pronunciation)", category: "lesen" },
+  { minutes: 60, activity: "Sprechen", detail: "Discord / tutor / tandem partner", category: "sprechen" },
 ];
 
 export const DEFAULT_SETTINGS: Record<string, string> = {

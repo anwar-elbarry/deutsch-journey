@@ -136,6 +136,9 @@ const ADDED_COLUMNS: { table: string; column: string; definition: string }[] = [
   { table: "vocab", column: "last_reviewed", definition: "TEXT" },
   // Word details for the typed flashcards. `meaning` holds the main English meaning.
   { table: "vocab", column: "alternatives_json", definition: "TEXT NOT NULL DEFAULT '[]'" },
+  // Daily plan without clock times: each block has a suggested duration, and the time actually spent is logged.
+  { table: "schedule_blocks", column: "suggested_minutes", definition: "INTEGER" },
+  { table: "sessions", column: "block_id", definition: "INTEGER" },
   { table: "vocab", column: "arabic", definition: "TEXT NOT NULL DEFAULT ''" },
   { table: "vocab", column: "plural", definition: "TEXT NOT NULL DEFAULT ''" },
   { table: "vocab", column: "example", definition: "TEXT NOT NULL DEFAULT ''" },
@@ -148,6 +151,16 @@ function migrate(db: DatabaseSync) {
     const columns = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
     if (!columns.some((c) => c.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
   }
+  // Blocks from the clock-time version: their old length becomes the suggested duration.
+  db.exec(`
+    UPDATE schedule_blocks SET suggested_minutes = MAX(5,
+      (CAST(substr(end_time, 1, 2) AS INTEGER) * 60 + CAST(substr(end_time, 4, 2) AS INTEGER)) -
+      (CAST(substr(start_time, 1, 2) AS INTEGER) * 60 + CAST(substr(start_time, 4, 2) AS INTEGER)))
+      WHERE suggested_minutes IS NULL AND start_time LIKE '__:__' AND end_time LIKE '__:__';
+    UPDATE schedule_blocks SET suggested_minutes = 30 WHERE suggested_minutes IS NULL;
+    UPDATE sessions SET block_id = CAST(substr(note, instr(note, '#') + 1) AS INTEGER)
+      WHERE block_id IS NULL AND note LIKE 'Plan: % #%';
+  `);
   // Words saved before the two-card model get their cards here. The old schedule moves to the German → English card.
   db.exec(`
     INSERT OR IGNORE INTO vocab_cards (vocab_id, direction, due_date, interval_days, ease, reps, lapses, last_reviewed)
@@ -171,9 +184,9 @@ function seed(db: DatabaseSync) {
   const hasBlocks = db.prepare("SELECT COUNT(*) AS n FROM schedule_blocks").get() as { n: number };
   if (hasBlocks.n === 0) {
     const ins = db.prepare(
-      "INSERT INTO schedule_blocks (start_time, end_time, activity, detail, category, sort) VALUES (?, ?, ?, ?, ?, ?)",
+      "INSERT INTO schedule_blocks (start_time, end_time, activity, detail, category, sort, suggested_minutes) VALUES ('', '', ?, ?, ?, ?, ?)",
     );
-    DAILY_BLOCKS.forEach((b, i) => ins.run(b.start, b.end, b.activity, b.detail, b.category, i));
+    DAILY_BLOCKS.forEach((b, i) => ins.run(b.activity, b.detail, b.category, i, b.minutes));
   }
   const insSetting = db.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)");
   for (const [k, v] of Object.entries(DEFAULT_SETTINGS)) insSetting.run(k, v);

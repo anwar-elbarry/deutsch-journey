@@ -169,7 +169,11 @@ export function weekStats(settings: Record<string, string>): WeekStats {
     nicosPacePerDay: Math.round(nicos.pacePerDay * 10) / 10,
     nicosNeededPerDay: Math.round(nicos.neededPerDay * 10) / 10,
     nicosDaysAhead: nicos.daysAheadOfTarget,
-    blocksDone: one("SELECT COUNT(*) AS n FROM day_checks WHERE date BETWEEN ? AND ?", from, to),
+    blocksDone: one(
+      "SELECT COUNT(*) AS n FROM (SELECT DISTINCT date, block_id FROM sessions WHERE block_id IS NOT NULL AND date BETWEEN ? AND ?)",
+      from,
+      to,
+    ),
     tasksDone: titles("SELECT title FROM tasks WHERE status = 'done' AND date(done_at) BETWEEN ? AND ?", from, to),
     tasksOverdue: titles("SELECT title FROM tasks WHERE status != 'done' AND due_date < ? ORDER BY due_date LIMIT 10", to),
     nextCheckpoint: checkpoint ? { title: checkpoint.title, due: checkpoint.due_date } : null,

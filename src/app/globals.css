@@ -214,7 +214,16 @@ tbody tr:last-child td { border-bottom: none; }
 }
 .check:hover { background: transparent; border-color: var(--action-blue); }
 .check.on { background: var(--action-blue); border-color: var(--action-blue); color: #fff; }
-@media (max-width: 480px) { .block .time { width: 84px; } }
+.block.editing { display: block; }
+.block-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.block-tools { display: flex; gap: 0; flex-shrink: 0; margin-top: -4px; }
+.block-tools button.ghost.small { padding: 4px 8px; }
+.suggested { font-size: 12px; font-weight: 600; letter-spacing: -0.01em; color: var(--muted); margin-top: 6px; }
+.log-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+input.minutes-input { width: 86px; padding: 6px 12px; font-size: 15px; text-align: center; }
+button.small-link { font-size: 12px; padding: 4px 6px; }
+.logged-ok { color: var(--ok); font-weight: 600; }
+.block.done .body strong { text-decoration: none; color: var(--text); }
 
 /* ---------- tasks ---------- */
 .task { display: flex; gap: 12px; align-items: flex-start; padding: 12px 0; border-bottom: 1px solid var(--border); }

@@ -26,8 +26,7 @@ export interface Task {
 
 export interface Block {
   id: number;
-  start_time: string;
-  end_time: string;
+  suggested_minutes: number;
   activity: string;
   detail: string;
   category: string;
@@ -116,14 +115,17 @@ export function openTasksDueSoon(days = 14): Task[] {
 // ---------- daily plan ----------
 export function getBlocks(): Block[] {
   return getDb()
-    .prepare("SELECT * FROM schedule_blocks ORDER BY start_time, sort")
+    .prepare("SELECT id, activity, detail, category, suggested_minutes FROM schedule_blocks ORDER BY sort, id")
     .all()
     .map((r) => ({ ...r })) as unknown as Block[]; // plain objects: rows are passed to client components
 }
 
-export function getDayChecks(date: string): Set<number> {
-  const rows = getDb().prepare("SELECT block_id FROM day_checks WHERE date = ?").all(date) as { block_id: number }[];
-  return new Set(rows.map((r) => r.block_id));
+/** Minutes logged today for each block of the daily plan. A block counts as done once time is logged. */
+export function blockMinutes(date: string): Map<number, number> {
+  const rows = getDb()
+    .prepare("SELECT block_id, SUM(minutes) AS m FROM sessions WHERE date = ? AND block_id IS NOT NULL GROUP BY block_id")
+    .all(date) as { block_id: number; m: number }[];
+  return new Map(rows.map((r) => [r.block_id, r.m]));
 }
 
 // ---------- study sessions ----------

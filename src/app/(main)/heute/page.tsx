@@ -2,7 +2,7 @@ import { requirePage } from "@/lib/auth";
 import { formatDate, formatMinutes, today, weekday } from "@/lib/dates";
 import { sessionNote, studyLabel } from "@/lib/i18n";
 import { getT } from "@/lib/lang";
-import { getBlocks, getDayChecks, getSettings, minutesByDay, num, sessionsForDate } from "@/lib/queries";
+import { blockMinutes, getBlocks, getSettings, minutesByDay, num, sessionsForDate } from "@/lib/queries";
 import { STUDY_CATEGORIES } from "@/lib/seed";
 import { addBlock } from "@/app/actions";
 import BlockRow from "@/components/BlockRow";
@@ -14,11 +14,15 @@ export default async function TodayPage() {
   const settings = getSettings();
   const goal = num(settings, "daily_goal_minutes", 300);
   const blocks = getBlocks();
-  const checks = getDayChecks(d0);
+  const logged = blockMinutes(d0);
+  const done = blocks.filter((b) => (logged.get(b.id) ?? 0) > 0).length;
   const sessions = sessionsForDate(d0);
   const germanMin = minutesByDay(d0, d0, true).get(d0) ?? 0;
-  const pct = blocks.length ? Math.round((checks.size / blocks.length) * 100) : 0;
-  const catLabel = (k: string) => studyLabel(lang, k, STUDY_CATEGORIES.find((c) => c.key === k)?.label ?? k);
+  const suggestedTotal = blocks.reduce((sum, b) => sum + b.suggested_minutes, 0);
+  const loggedTotal = blocks.reduce((sum, b) => sum + (logged.get(b.id) ?? 0), 0);
+  const pct = suggestedTotal ? Math.min(100, Math.round((loggedTotal / suggestedTotal) * 100)) : 0;
+  const categories = STUDY_CATEGORIES.map((c) => ({ key: c.key as string, label: studyLabel(lang, c.key, c.label) }));
+  const catLabel = (k: string) => categories.find((c) => c.key === k)?.label ?? k;
 
   return (
     <>
@@ -27,9 +31,8 @@ export default async function TodayPage() {
         <p>
           {weekday(d0, lang)}, {formatDate(d0, lang)} ·{" "}
           {t("today.head", {
-            done: checks.size,
+            done,
             total: blocks.length,
-            pct,
             minutes: formatMinutes(germanMin),
             goal: formatMinutes(goal),
           })}
@@ -39,11 +42,14 @@ export default async function TodayPage() {
       <div className="grid grid-2">
         <div className="card">
           <h2>{t("today.plan")}</h2>
+          <p className="small muted">
+            {t("today.planTotal", { suggested: formatMinutes(suggestedTotal), logged: formatMinutes(loggedTotal) })}
+          </p>
           <div className="bar ok" style={{ marginBottom: 8 }}>
             <span style={{ width: `${pct}%` }} />
           </div>
           {blocks.map((b) => (
-            <BlockRow key={b.id} block={b} done={checks.has(b.id)} date={d0} />
+            <BlockRow key={b.id} block={b} logged={logged.get(b.id) ?? 0} date={d0} categories={categories} />
           ))}
           <details className="mt">
             <summary className="small muted" style={{ cursor: "pointer" }}>
@@ -51,23 +57,19 @@ export default async function TodayPage() {
             </summary>
             <form action={addBlock} className="form-grid mt">
               <label>
-                {t("today.start")}
-                <input type="time" name="start" required defaultValue="19:00" />
-              </label>
-              <label>
-                {t("today.end")}
-                <input type="time" name="end" required defaultValue="19:30" />
-              </label>
-              <label>
                 {t("today.activity")}
                 <input name="activity" required placeholder={t("today.activityExample")} />
               </label>
               <label>
+                {t("today.minutesLabel")}
+                <input type="number" name="minutes" min={5} max={600} step={5} required defaultValue={30} />
+              </label>
+              <label>
                 {t("common.category")}
                 <select name="category" defaultValue="hoeren">
-                  {STUDY_CATEGORIES.map((c) => (
+                  {categories.map((c) => (
                     <option key={c.key} value={c.key}>
-                      {studyLabel(lang, c.key, c.label)}
+                      {c.label}
                     </option>
                   ))}
                 </select>

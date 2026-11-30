@@ -8,7 +8,7 @@ import { vocabStats } from "@/lib/vocab";
 import {
   currentPhase,
   getBlocks,
-  getDayChecks,
+  blockMinutes,
   getPhases,
   getSettings,
   minutesByCategory,
@@ -58,7 +58,7 @@ export default async function Dashboard() {
   const checkpoint = nextCheckpoint();
   const dueSoon = openTasksDueSoon(14);
   const blocks = getBlocks();
-  const checks = getDayChecks(d0);
+  const checks = [...blockMinutes(d0).values()].filter((m) => m > 0);
   const s = streak(streakMin);
   const totalMinutes = totalGermanMinutes();
   const totalHours = totalMinutes / 60;
@@ -113,7 +113,7 @@ export default async function Dashboard() {
             <span style={{ width: `${Math.min(100, (todayMin / goal) * 100)}%` }} />
           </div>
           <p className="small muted mt">
-            {t("dash.planProgress", { done: checks.size, total: blocks.length })} ·{" "}
+            {t("dash.planProgress", { done: checks.length, total: blocks.length })} ·{" "}
             <Link href="/heute">{t("dash.open")}</Link>
           </p>
           {vocabDue > 0 && (

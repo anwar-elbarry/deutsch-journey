@@ -65,20 +65,28 @@ const M = {
 
   // ---- today ----
   "today.head": {
-    de: "{done}/{total} Blöcke ({pct}%) · {minutes} / {goal} Deutsch",
-    en: "{done}/{total} blocks ({pct}%) · {minutes} / {goal} of German",
+    de: "{done}/{total} Blöcke erledigt · {minutes} / {goal} Deutsch",
+    en: "{done}/{total} blocks done · {minutes} / {goal} of German",
   },
   "today.plan": { de: "Tagesplan (daily plan)", en: "Daily plan" },
   "today.addBlock": { de: "+ Block hinzufügen (add a block)", en: "+ Add a block" },
-  "today.start": { de: "Start", en: "Start" },
-  "today.end": { de: "Ende", en: "End" },
+  "today.suggested": { de: "Vorschlag: {time}", en: "Suggested: {time}" },
+  "today.spent": { de: "Zeit gelernt (Minuten)", en: "Time spent (minutes)" },
+  "today.useSuggested": { de: "Vorschlag übernehmen", en: "Use the suggestion" },
+  "today.loggedMin": { de: "✓ {time} von {suggested}", en: "✓ {time} of {suggested}" },
+  "today.planTotal": {
+    de: "Vorschlag gesamt: {suggested} · eingetragen: {logged}",
+    en: "Suggested in total: {suggested} · logged: {logged}",
+  },
+  "today.minutesLabel": { de: "Vorgeschlagene Minuten", en: "Suggested minutes" },
+  "today.editBlock": { de: "Block bearbeiten", en: "Edit block" },
   "today.activity": { de: "Aktivität", en: "Activity" },
   "today.activityExample": { de: "z. B. Podcast", en: "e.g. podcast" },
   "today.detail": { de: "Detail", en: "Detail" },
   "today.logged": { de: "Heute gelernt (logged today)", en: "Logged today" },
   "today.empty": {
-    de: "Noch nichts. Start the timer, or tick a block on the left to log its time automatically.",
-    en: "Nothing yet. Start the timer, or tick a block on the left to log its time automatically.",
+    de: "Noch nichts. Trag bei jedem Block ein, wie lange du wirklich gelernt hast, oder nutze den Timer.",
+    en: "Nothing yet. Enter the time you really spent next to each block, or use the timer.",
   },
   "today.tip": {
     de: "Tip: Saturday = review the week, Sunday = rest. A day counts for your streak with ≥ {min} min of German.",
