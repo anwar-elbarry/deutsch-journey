@@ -197,12 +197,26 @@ select { max-width: 100%; }
 .grade.ok { border-color: var(--ok); color: var(--ok); }
 @media (max-width: 480px) { .grade-row { grid-template-columns: repeat(2, 1fr); } }
 
-.flashcard { border: 2px solid transparent; touch-action: pan-y; animation: card-in 0.22s ease-out; }
+.flashcard { border: 2px solid transparent; }
 .flashcard.is-correct { border-color: var(--ok); }
 .flashcard.is-almost { border-color: var(--warn); }
 .flashcard.is-wrong { border-color: var(--bad); }
+
+/* The card turns over to show the answer. Both faces share one grid cell, so the card keeps one size. */
+.flip-scene { perspective: 1200px; margin-top: 8px; touch-action: pan-y; animation: card-in 0.22s ease-out; }
+.flip-inner { display: grid; transform-style: preserve-3d; transition: transform 0.55s cubic-bezier(0.4, 0.1, 0.2, 1); }
+.flip-inner.flipped { transform: rotateY(180deg); }
+.flip-face { grid-area: 1 / 1; margin-top: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+/* Each face is switched off at the half-way point of the turn, so the answer can't be seen or selected early. */
+.flip-front { visibility: visible; transition: visibility 0s linear 0.27s; }
+.flip-back { transform: rotateY(180deg); visibility: hidden; transition: visibility 0s linear 0.27s; }
+.flip-inner.flipped .flip-front { visibility: hidden; }
+.flip-inner.flipped .flip-back { visibility: visible; }
 @keyframes card-in { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .flashcard { animation: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .flip-scene { animation: none; }
+  .flip-inner, .flip-front, .flip-back { transition: none; }
+}
 .flash-arabic { font-size: 1.7rem; line-height: 1.6; font-family: "Noto Naskh Arabic", "Geeza Pro", "Segoe UI", Tahoma, sans-serif; }
 .flash-example { font-style: italic; color: var(--muted); }
 .speak { font-size: 1.1rem; margin-left: 6px; vertical-align: middle; }

@@ -224,40 +224,42 @@ export default function VocabReview({ cards }: { cards: StudyCard[] }) {
         </span>
       </div>
 
+      {/* The card has two faces and turns over when the answer is checked. Swiping moves the whole card. */}
       <div
         key={`${current.vocab_id}-${current.direction}-${score.reviewed}`}
-        className={`flashcard ${verdict ? `is-${verdict.result}` : ""}`}
+        className="flip-scene"
         style={dragX ? { transform: `translateX(${dragX}px) rotate(${dragX / 25}deg)`, opacity: 1 - Math.min(0.6, Math.abs(dragX) / 300) } : undefined}
         {...swipe}
       >
-        {/* The question. Arabic is shown only when the answer is the German word. */}
-        {!verdict && !toGerman && (
-          <div className="flash-front" lang="de">
-            {current.german}
-            {canSpeak && (
-              <button type="button" className="ghost speak" title={t("vocab.listen")} onClick={() => speak(current.german)}>
-                🔊
-              </button>
-            )}
-          </div>
-        )}
-        {!verdict && toGerman && (
-          <>
-            <div className="flash-front">{current.english}</div>
-            {current.arabic && (
-              <div className="flash-arabic" lang="ar" dir="rtl">
-                {current.arabic}
+        <div className={`flip-inner ${verdict ? "flipped" : ""}`}>
+          {/* Front: the question. Arabic is shown only when the answer is the German word. */}
+          <div className="flashcard flip-face flip-front" aria-hidden={verdict !== null}>
+            {toGerman ? (
+              <>
+                <div className="flash-front">{current.english}</div>
+                {current.arabic && (
+                  <div className="flash-arabic" lang="ar" dir="rtl">
+                    {current.arabic}
+                  </div>
+                )}
+              </>
+            ) : (
+              <div className="flash-front" lang="de">
+                {current.german}
+                {canSpeak && !verdict && (
+                  <button type="button" className="ghost speak" title={t("vocab.listen")} onClick={() => speak(current.german)}>
+                    🔊
+                  </button>
+                )}
               </div>
             )}
-          </>
-        )}
+          </div>
 
-        {/* The answer: the whole card. */}
-        {verdict && (
-          <>
+          {/* Back: the whole word. It stays hidden until the card has turned. */}
+          <div className={`flashcard flip-face flip-back ${verdict ? `is-${verdict.result}` : ""}`} aria-hidden={verdict === null}>
             <div className="flash-front" lang="de">
               {current.german}
-              {canSpeak && (
+              {canSpeak && verdict && (
                 <button type="button" className="ghost speak" title={t("vocab.listen")} onClick={() => speak(current.german)}>
                   🔊
                 </button>
@@ -278,8 +280,8 @@ export default function VocabReview({ cards }: { cards: StudyCard[] }) {
                 {current.example}
               </div>
             )}
-          </>
-        )}
+          </div>
+        </div>
       </div>
 
       {!verdict ? (
