@@ -26,6 +26,8 @@ const REASON_KEYS: Record<Reason, MessageKey> = {
 };
 const GRADE_FOR: Record<Verdict["result"], Grade> = { correct: "good", almost: "hard", wrong: "again" };
 const SWIPE_DISTANCE = 70;
+/** Cards in one extra practice round. */
+const PRACTICE_SIZE = 20;
 
 function speak(text: string) {
   try {
@@ -39,10 +41,12 @@ function speak(text: string) {
   }
 }
 
-export default function VocabReview({ cards }: { cards: StudyCard[] }) {
+export default function VocabReview({ cards, practice = [] }: { cards: StudyCard[]; practice?: StudyCard[] }) {
   const { t } = useT();
   const [mode, setMode] = useState<Mode>("both");
   const [queue, setQueue] = useState<StudyCard[] | null>(null); // null = no session running
+  // Practice round: answers are not saved, so the cards keep their schedule.
+  const [practising, setPractising] = useState(false);
   const [input, setInput] = useState("");
   const [verdict, setVerdict] = useState<Verdict | null>(null); // null = still answering
   const [score, setScore] = useState({ reviewed: 0, correct: 0 });
@@ -75,6 +79,7 @@ export default function VocabReview({ cards }: { cards: StudyCard[] }) {
   };
 
   const available = mode === "both" ? cards : cards.filter((c) => c.direction === mode);
+  const practiceAvailable = mode === "both" ? practice : practice.filter((c) => c.direction === mode);
   const current = queue?.[0];
 
   // Put the cursor where the next key press is expected.
@@ -103,7 +108,7 @@ export default function VocabReview({ cards }: { cards: StudyCard[] }) {
   const commit = useCallback(
     (grade: Grade) => {
       if (!queue || !current) return;
-      startTransition(() => gradeCard(current.vocab_id, current.direction, grade));
+      if (!practising) startTransition(() => gradeCard(current.vocab_id, current.direction, grade));
       const next = schedule(
         { interval: current.interval_days, ease: current.ease, reps: current.reps, lapses: current.lapses },
         grade,
@@ -120,7 +125,7 @@ export default function VocabReview({ cards }: { cards: StudyCard[] }) {
       if (nextQueue.length === 0) finish(result);
       else setQueue(nextQueue);
     },
-    [queue, current, score, finish, startTransition],
+    [queue, current, score, finish, startTransition, practising],
   );
 
   const check = (answer: string) => {
@@ -139,14 +144,19 @@ export default function VocabReview({ cards }: { cards: StudyCard[] }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [current, verdict, commit]);
 
-  const start = () => {
+  const begin = (list: StudyCard[], isPractice: boolean) => {
     startedAt.current = Date.now();
+    setPractising(isPractice);
     setScore({ reviewed: 0, correct: 0 });
     setFinished(null);
     setVerdict(null);
     setInput("");
-    setQueue(available);
+    setQueue(list);
   };
+  const start = () => begin(available, false);
+  // The hardest cards, in a new order each round.
+  const startPractice = () =>
+    begin([...practiceAvailable.slice(0, PRACTICE_SIZE)].sort(() => Math.random() - 0.5), true);
 
   const insert = (ch: string) => {
     const el = inputRef.current;
@@ -181,7 +191,19 @@ export default function VocabReview({ cards }: { cards: StudyCard[] }) {
           ))}
         </div>
         {available.length === 0 ? (
-          <p className="muted mt">{t("vocab.nothingDue")}</p>
+          <>
+            <p className="muted mt">{t("vocab.nothingDue")}</p>
+            {practiceAvailable.length > 0 && (
+              <div className="mt">
+                <button onClick={startPractice}>
+                  {t("vocab.practise", { n: Math.min(PRACTICE_SIZE, practiceAvailable.length) })}
+                </button>
+                <p className="small muted" style={{ marginTop: 8 }}>
+                  {t("vocab.practiseHint")}
+                </p>
+              </div>
+            )}
+          </>
         ) : (
           <div className="mt">
             <button className="primary" onClick={start}>
@@ -215,7 +237,10 @@ export default function VocabReview({ cards }: { cards: StudyCard[] }) {
   return (
     <div className="card">
       <div className="row between">
-        <span className="badge gold">{t(toGerman ? "vocab.modeEnDe" : "vocab.modeDeEn")}</span>
+        <span className="row small" style={{ gap: 6 }}>
+          <span className="badge gold">{t(toGerman ? "vocab.modeEnDe" : "vocab.modeDeEn")}</span>
+          {practising && <span className="badge">{t("vocab.practiceBadge")}</span>}
+        </span>
         <span className="row small muted">
           {t("vocab.left", { n: queue.length })}
           <button className="ghost small" onClick={() => finish(score)}>

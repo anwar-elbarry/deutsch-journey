@@ -299,6 +299,12 @@ const M = {
   "vocab.learned": { de: "Gelernt (≥ 21 Tage)", en: "Learned (≥ 21 days)" },
   "vocab.reviewedToday": { de: "Heute wiederholt", en: "Reviewed today" },
   "vocab.session": { de: "Wiederholen (review)", en: "Review" },
+  "vocab.practise": { de: "Trotzdem üben ({n} Karten)", en: "Practise anyway ({n} cards)" },
+  "vocab.practiseHint": {
+    de: "Wörter, die du schon gelernt hast, die schwierigsten zuerst. Zählt nicht: Es ändert nicht, wann die Karten wiederkommen.",
+    en: "Words you've already studied, hardest first. It doesn't count: when the cards come back stays the same.",
+  },
+  "vocab.practiceBadge": { de: "Übung (zählt nicht)", en: "Practice (doesn't count)" },
   "vocab.start": { de: "Los geht's ({n} Karten)", en: "Start ({n} cards)" },
   "vocab.nothingDue": {
     de: "Nichts fällig. 🎉 Come back tomorrow, or add new words below.",

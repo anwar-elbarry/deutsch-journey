@@ -3,7 +3,7 @@ import { hasApiKey } from "@/lib/ai";
 import { today } from "@/lib/dates";
 import { getT } from "@/lib/lang";
 import { getSettings, num } from "@/lib/queries";
-import { dueCards, getWords, NEW_CARDS_PER_DAY, vocabStats } from "@/lib/vocab";
+import { dueCards, getWords, NEW_CARDS_PER_DAY, practiceCards, vocabStats } from "@/lib/vocab";
 import VocabCreate from "@/components/VocabCreate";
 import VocabReview from "@/components/VocabReview";
 import WordList from "@/components/WordList";
@@ -14,6 +14,7 @@ export default async function VocabPage() {
   const stats = await vocabStats();
   const cards = await dueCards(num(await getSettings(), "new_cards_per_day", NEW_CARDS_PER_DAY));
   const words = await getWords();
+  const practice = await practiceCards();
   const hasKey = await hasApiKey();
 
   const tiles: [string, number][] = [
@@ -40,7 +41,7 @@ export default async function VocabPage() {
       </div>
 
       <div className="grid grid-2 mt">
-        <VocabReview cards={cards} />
+        <VocabReview cards={cards} practice={practice} />
         <VocabCreate hasKey={hasKey} />
       </div>
 

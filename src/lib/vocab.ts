@@ -160,6 +160,23 @@ export async function dueCards(newPerDay = NEW_CARDS_PER_DAY): Promise<StudyCard
   return [...due, ...fresh];
 }
 
+/**
+ * Cards for an extra practice round when nothing is due: cards already studied but not due today,
+ * hardest first (answered wrongly before, low ease, interval still short). Practising them does not
+ * change their schedule.
+ */
+export async function practiceCards(limit = 40): Promise<StudyCard[]> {
+  const sql = await getDb();
+  const d0 = today();
+  const rows = await sql<(CardRow & VocabRow)[]>`
+    SELECT c.*, v.german, v.meaning, v.alternatives_json, v.arabic, v.plural, v.example
+    FROM vocab_cards c JOIN vocab v ON v.id = c.vocab_id
+    WHERE c.last_reviewed IS NOT NULL AND c.due_date > ${d0}
+    ORDER BY c.lapses > 0 DESC, c.ease, c.interval_days, c.last_reviewed DESC
+    LIMIT ${limit}`;
+  return rows.map((r) => ({ vocab_id: r.vocab_id, direction: r.direction, ...toWordData(r), ...cardState(r) }));
+}
+
 // ---------- writing ----------
 export interface NewWord {
   german: string;
