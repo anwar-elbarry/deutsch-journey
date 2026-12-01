@@ -1,0 +1,255 @@
+// Basics: a picture dictionary for everyday words. Nouns always come with their article (and plural),
+// so the article colours (der blue, die red, das green, plural orange) show on every word.
+
+export interface Noun {
+  de: string;
+  en: string;
+  emoji: string;
+  /** Plural with article, e.g. "die Betten". Empty when there is no common plural. */
+  plural?: string;
+  /** The word only exists in the plural (die Nudeln). */
+  pluralOnly?: boolean;
+}
+
+const n = (de: string, en: string, emoji: string, plural = ""): Noun => ({ de, en, emoji, plural });
+const pl = (de: string, en: string, emoji: string): Noun => ({ de, en, emoji, pluralOnly: true });
+
+export const COLORS: { de: string; en: string; hex: string }[] = [
+  { de: "rot", en: "red", hex: "#e53935" },
+  { de: "orange", en: "orange", hex: "#f28c00" },
+  { de: "gelb", en: "yellow", hex: "#f7c600" },
+  { de: "grün", en: "green", hex: "#2e9d48" },
+  { de: "blau", en: "blue", hex: "#1e63d6" },
+  { de: "lila", en: "purple", hex: "#8e44ad" },
+  { de: "rosa", en: "pink", hex: "#f5a3c7" },
+  { de: "braun", en: "brown", hex: "#8d5524" },
+  { de: "beige", en: "beige", hex: "#e8d6b3" },
+  { de: "grau", en: "grey", hex: "#9e9e9e" },
+  { de: "schwarz", en: "black", hex: "#111111" },
+  { de: "weiß", en: "white", hex: "#ffffff" },
+];
+
+export const W_QUESTIONS: { w: string; en: string; example: string; answer: string }[] = [
+  { w: "Wer?", en: "who", example: "Wer ist das?", answer: "Das ist mein Bruder." },
+  { w: "Was?", en: "what", example: "Was machst du?", answer: "Ich lerne Deutsch." },
+  { w: "Wo?", en: "where", example: "Wo wohnst du?", answer: "In Rabat." },
+  { w: "Wohin?", en: "where to", example: "Wohin fährst du?", answer: "Nach Berlin." },
+  { w: "Woher?", en: "where from", example: "Woher kommst du?", answer: "Aus Marokko." },
+  { w: "Wann?", en: "when", example: "Wann beginnt der Kurs?", answer: "Um 9 Uhr." },
+  { w: "Warum?", en: "why", example: "Warum lernst du Deutsch?", answer: "Weil ich in Deutschland arbeiten möchte." },
+  { w: "Wie?", en: "how", example: "Wie geht es dir?", answer: "Gut, danke." },
+  { w: "Wie viel?", en: "how much", example: "Wie viel kostet das?", answer: "Zehn Euro." },
+  { w: "Wie viele?", en: "how many", example: "Wie viele Geschwister hast du?", answer: "Zwei." },
+  { w: "Welcher / Welche / Welches?", en: "which", example: "Welcher Bus fährt zum Bahnhof?", answer: "Die Linie 5." },
+  { w: "Wen?", en: "whom (accusative)", example: "Wen besuchst du am Wochenende?", answer: "Meine Oma." },
+  { w: "Wem?", en: "to whom (dative)", example: "Wem gehört das Handy?", answer: "Mir." },
+];
+
+export const NUMBERS: [number, string][] = [
+  [0, "null"], [1, "eins"], [2, "zwei"], [3, "drei"], [4, "vier"], [5, "fünf"], [6, "sechs"], [7, "sieben"],
+  [8, "acht"], [9, "neun"], [10, "zehn"], [11, "elf"], [12, "zwölf"], [13, "dreizehn"], [14, "vierzehn"],
+  [15, "fünfzehn"], [16, "sechzehn"], [17, "siebzehn"], [18, "achtzehn"], [19, "neunzehn"], [20, "zwanzig"],
+  [21, "einundzwanzig"], [30, "dreißig"], [40, "vierzig"], [50, "fünfzig"], [60, "sechzig"], [70, "siebzig"],
+  [80, "achtzig"], [90, "neunzig"], [100, "hundert"], [1000, "tausend"],
+];
+
+export const DAYS = ["der Montag", "der Dienstag", "der Mittwoch", "der Donnerstag", "der Freitag", "der Samstag", "der Sonntag"];
+export const MONTHS = [
+  "der Januar", "der Februar", "der März", "der April", "der Mai", "der Juni",
+  "der Juli", "der August", "der September", "der Oktober", "der November", "der Dezember",
+];
+export const SEASONS: Noun[] = [
+  n("der Frühling", "spring", "🌸"),
+  n("der Sommer", "summer", "☀️"),
+  n("der Herbst", "autumn", "🍂"),
+  n("der Winter", "winter", "❄️"),
+];
+
+export const HOME: Noun[] = [
+  n("das Bett", "bed", "🛏️", "die Betten"),
+  n("der Stuhl", "chair", "🪑", "die Stühle"),
+  n("das Sofa", "sofa", "🛋️", "die Sofas"),
+  n("die Lampe", "lamp", "💡", "die Lampen"),
+  n("die Tür", "door", "🚪", "die Türen"),
+  n("das Fenster", "window", "🪟", "die Fenster"),
+  n("der Spiegel", "mirror", "🪞", "die Spiegel"),
+  n("die Dusche", "shower", "🚿", "die Duschen"),
+  n("die Badewanne", "bathtub", "🛁", "die Badewannen"),
+  n("die Toilette", "toilet", "🚽", "die Toiletten"),
+  n("der Schlüssel", "key", "🔑", "die Schlüssel"),
+  n("das Bild", "picture", "🖼️", "die Bilder"),
+  n("die Uhr", "clock", "🕰️", "die Uhren"),
+  n("der Fernseher", "TV", "📺", "die Fernseher"),
+  n("der Computer", "computer", "💻", "die Computer"),
+  n("das Handy", "mobile phone", "📱", "die Handys"),
+  n("die Kerze", "candle", "🕯️", "die Kerzen"),
+  n("der Besen", "broom", "🧹", "die Besen"),
+];
+
+export const FOOD: Noun[] = [
+  n("der Apfel", "apple", "🍎", "die Äpfel"),
+  n("die Banane", "banana", "🍌", "die Bananen"),
+  n("die Orange", "orange", "🍊", "die Orangen"),
+  n("die Tomate", "tomato", "🍅", "die Tomaten"),
+  n("die Kartoffel", "potato", "🥔", "die Kartoffeln"),
+  n("die Karotte", "carrot", "🥕", "die Karotten"),
+  n("das Brot", "bread", "🍞", "die Brote"),
+  n("das Ei", "egg", "🥚", "die Eier"),
+  n("der Käse", "cheese", "🧀"),
+  n("das Fleisch", "meat", "🥩"),
+  n("der Fisch", "fish", "🐟", "die Fische"),
+  n("das Hähnchen", "chicken", "🍗", "die Hähnchen"),
+  n("der Reis", "rice", "🍚"),
+  pl("die Nudeln", "pasta", "🍝"),
+  n("die Suppe", "soup", "🍲", "die Suppen"),
+  n("der Salat", "salad", "🥗", "die Salate"),
+  n("der Kuchen", "cake", "🍰", "die Kuchen"),
+  n("das Wasser", "water", "💧"),
+  n("der Kaffee", "coffee", "☕"),
+  n("der Tee", "tea", "🍵"),
+  n("die Milch", "milk", "🥛"),
+  n("der Saft", "juice", "🧃", "die Säfte"),
+  n("das Salz", "salt", "🧂"),
+];
+
+/** Body parts, placed on the drawing (viewBox 0 0 240 420). */
+export const BODY: { de: string; en: string; plural?: string; x: number; y: number }[] = [
+  { de: "das Haar", en: "hair", plural: "die Haare", x: 120, y: 18 },
+  { de: "der Kopf", en: "head", plural: "die Köpfe", x: 146, y: 34 },
+  { de: "das Auge", en: "eye", plural: "die Augen", x: 110, y: 45 },
+  { de: "das Ohr", en: "ear", plural: "die Ohren", x: 89, y: 52 },
+  { de: "die Nase", en: "nose", plural: "die Nasen", x: 120, y: 57 },
+  { de: "der Mund", en: "mouth", plural: "die Münder", x: 120, y: 71 },
+  { de: "der Hals", en: "neck", plural: "die Hälse", x: 120, y: 96 },
+  { de: "die Schulter", en: "shoulder", plural: "die Schultern", x: 80, y: 116 },
+  { de: "der Arm", en: "arm", plural: "die Arme", x: 58, y: 170 },
+  { de: "der Bauch", en: "belly", plural: "die Bäuche", x: 120, y: 190 },
+  { de: "die Hand", en: "hand", plural: "die Hände", x: 186, y: 250 },
+  { de: "der Finger", en: "finger", plural: "die Finger", x: 46, y: 270 },
+  { de: "das Bein", en: "leg", plural: "die Beine", x: 100, y: 300 },
+  { de: "das Knie", en: "knee", plural: "die Knie", x: 141, y: 318 },
+  { de: "der Fuß", en: "foot", plural: "die Füße", x: 92, y: 402 },
+];
+
+export const CLOTHES: Noun[] = [
+  n("das T-Shirt", "T-shirt", "👕", "die T-Shirts"),
+  n("das Hemd", "shirt", "👔", "die Hemden"),
+  n("die Hose", "trousers", "👖", "die Hosen"),
+  n("das Kleid", "dress", "👗", "die Kleider"),
+  n("die Jacke", "jacket", "🧥", "die Jacken"),
+  n("der Schuh", "shoe", "👟", "die Schuhe"),
+  pl("die Socken", "socks", "🧦"),
+  n("die Kappe", "cap", "🧢", "die Kappen"),
+  n("der Hut", "hat", "🎩", "die Hüte"),
+  n("der Schal", "scarf", "🧣", "die Schals"),
+  pl("die Handschuhe", "gloves", "🧤"),
+  n("die Brille", "glasses", "👓", "die Brillen"),
+  n("die Tasche", "bag", "👜", "die Taschen"),
+  n("der Rucksack", "backpack", "🎒", "die Rucksäcke"),
+];
+
+export const PLACES: Noun[] = [
+  n("der Bahnhof", "station", "🚉", "die Bahnhöfe"),
+  n("die Haltestelle", "bus stop", "🚏", "die Haltestellen"),
+  n("der Flughafen", "airport", "✈️", "die Flughäfen"),
+  n("die Apotheke", "pharmacy", "💊", "die Apotheken"),
+  n("das Krankenhaus", "hospital", "🏥", "die Krankenhäuser"),
+  n("die Bank", "bank", "🏦", "die Banken"),
+  n("die Post", "post office", "📮"),
+  n("die Schule", "school", "🏫", "die Schulen"),
+  n("der Supermarkt", "supermarket", "🛒", "die Supermärkte"),
+  n("das Restaurant", "restaurant", "🍽️", "die Restaurants"),
+  n("das Hotel", "hotel", "🏨", "die Hotels"),
+  n("die Moschee", "mosque", "🕌", "die Moscheen"),
+  n("die Kirche", "church", "⛪", "die Kirchen"),
+  n("die Polizei", "police", "🚓"),
+  n("der Park", "park", "🌳", "die Parks"),
+  n("das Kino", "cinema", "🎬", "die Kinos"),
+];
+
+/** Directions, shown like blue road signs. `sign` is an arrow drawn with an icon in the component. */
+export const DIRECTIONS: { de: string; en: string; sentence: string; sign: "left" | "right" | "straight" | "back" | "corner" | "light" | "cross" }[] = [
+  { de: "links", en: "left", sentence: "Gehen Sie nach links.", sign: "left" },
+  { de: "rechts", en: "right", sentence: "Biegen Sie rechts ab.", sign: "right" },
+  { de: "geradeaus", en: "straight on", sentence: "Gehen Sie immer geradeaus.", sign: "straight" },
+  { de: "zurück", en: "back", sentence: "Gehen Sie zurück.", sign: "back" },
+  { de: "an der Ecke", en: "at the corner", sentence: "Die Apotheke ist an der Ecke.", sign: "corner" },
+  { de: "an der Ampel", en: "at the traffic lights", sentence: "An der Ampel gehen Sie links.", sign: "light" },
+  { de: "über die Straße", en: "across the street", sentence: "Gehen Sie über die Straße.", sign: "cross" },
+];
+
+export const JOBS: { m: string; f: string; en: string; emoji: string }[] = [
+  { m: "der Elektroniker", f: "die Elektronikerin", en: "electronics technician", emoji: "⚡" },
+  { m: "der Mechaniker", f: "die Mechanikerin", en: "mechanic", emoji: "🔧" },
+  { m: "der Informatiker", f: "die Informatikerin", en: "IT specialist", emoji: "💻" },
+  { m: "der Ingenieur", f: "die Ingenieurin", en: "engineer", emoji: "📐" },
+  { m: "der Arzt", f: "die Ärztin", en: "doctor", emoji: "🩺" },
+  { m: "der Lehrer", f: "die Lehrerin", en: "teacher", emoji: "🧑‍🏫" },
+  { m: "der Koch", f: "die Köchin", en: "cook", emoji: "🧑‍🍳" },
+  { m: "der Verkäufer", f: "die Verkäuferin", en: "shop assistant", emoji: "🛍️" },
+  { m: "der Polizist", f: "die Polizistin", en: "police officer", emoji: "👮" },
+  { m: "der Fahrer", f: "die Fahrerin", en: "driver", emoji: "🚚" },
+  { m: "der Friseur", f: "die Friseurin", en: "hairdresser", emoji: "✂️" },
+  { m: "der Pfleger", f: "die Pflegerin", en: "nurse / carer", emoji: "💉" },
+];
+
+export const WEATHER: { de: string; en: string; emoji: string }[] = [
+  { de: "Die Sonne scheint.", en: "The sun is shining.", emoji: "☀️" },
+  { de: "Es regnet.", en: "It's raining.", emoji: "🌧️" },
+  { de: "Es schneit.", en: "It's snowing.", emoji: "❄️" },
+  { de: "Es ist bewölkt.", en: "It's cloudy.", emoji: "☁️" },
+  { de: "Es ist windig.", en: "It's windy.", emoji: "💨" },
+  { de: "Es gibt ein Gewitter.", en: "There's a thunderstorm.", emoji: "⛈️" },
+  { de: "Es ist neblig.", en: "It's foggy.", emoji: "🌫️" },
+  { de: "Es ist heiß.", en: "It's hot.", emoji: "🥵" },
+  { de: "Es ist kalt.", en: "It's cold.", emoji: "🥶" },
+  { de: "Es sind 25 Grad.", en: "It's 25 degrees.", emoji: "🌡️" },
+];
+
+// ---------- telling the time (informal, as people say it) ----------
+const HOURS = ["zwölf", "eins", "zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun", "zehn", "elf", "zwölf"];
+
+/** Every accepted informal reading of a clock time (h 1–12, m in steps of 5), e.g. 3:30 → "halb vier". */
+export function timeReadings(h: number, m: number): string[] {
+  const hour = HOURS[h % 12 || 12];
+  const next = HOURS[(h % 12) + 1];
+  switch (m) {
+    case 0:
+      return h === 1 ? ["ein Uhr", "eins"] : [`${hour} Uhr`, hour];
+    case 5:
+      return [`fünf nach ${hour}`];
+    case 10:
+      return [`zehn nach ${hour}`];
+    case 15:
+      return [`viertel nach ${hour}`];
+    case 20:
+      return [`zwanzig nach ${hour}`, `zehn vor halb ${next}`];
+    case 25:
+      return [`fünf vor halb ${next}`];
+    case 30:
+      return [`halb ${next}`];
+    case 35:
+      return [`fünf nach halb ${next}`];
+    case 40:
+      return [`zwanzig vor ${next}`, `zehn nach halb ${next}`];
+    case 45:
+      return [`viertel vor ${next}`, `dreiviertel ${next}`];
+    case 50:
+      return [`zehn vor ${next}`];
+    case 55:
+      return [`fünf vor ${next}`];
+    default:
+      return [];
+  }
+}
+
+/** Compares a typed reading: case, "Es ist …" and punctuation don't count. */
+export function readsTime(h: number, m: number, typed: string): boolean {
+  const clean = typed
+    .toLowerCase()
+    .replace(/[.,!?]/g, "")
+    .replace(/^\s*es ist\s+/, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  return timeReadings(h, m).some((r) => r === clean);
+}

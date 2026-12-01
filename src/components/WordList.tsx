@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { editWord, removeWord } from "@/app/learning-actions";
 import type { CardState, Word } from "@/lib/vocab";
+import DeWord from "./DeWord";
 import { useT } from "./LangProvider";
 
 const SHOWN = 100;
@@ -101,11 +102,13 @@ function WordRow({ word, today }: { word: Word; today: string }) {
   return (
     <div className="word-row">
       <div className="word-main">
-        <strong lang="de">{word.german}</strong>
+        <strong>
+          <DeWord text={word.german} />
+        </strong>
         {word.plural && (
           <span className="small muted" lang="de">
             {" "}
-            · {word.plural}
+            · <DeWord text={word.plural} plural />
           </span>
         )}
         <div>

@@ -7,6 +7,7 @@ import { checkAnswer, type Direction, type Reason, type Verdict } from "@/lib/an
 import type { MessageKey } from "@/lib/i18n";
 import { schedule, type Grade } from "@/lib/srs";
 import type { StudyCard } from "@/lib/vocab";
+import DeWord from "./DeWord";
 import { useT } from "./LangProvider";
 
 type Mode = "both" | Direction;
@@ -270,7 +271,7 @@ export default function VocabReview({ cards, practice = [] }: { cards: StudyCard
               </>
             ) : (
               <div className="flash-front" lang="de">
-                {current.german}
+                <DeWord text={current.german} />
                 {canSpeak && !verdict && (
                   <button type="button" className="ghost speak" title={t("vocab.listen")} onClick={() => speak(current.german)}>
                     🔊
@@ -283,14 +284,18 @@ export default function VocabReview({ cards, practice = [] }: { cards: StudyCard
           {/* Back: the whole word. It stays hidden until the card has turned. */}
           <div className={`flashcard flip-face flip-back ${verdict ? `is-${verdict.result}` : ""}`} aria-hidden={verdict === null}>
             <div className="flash-front" lang="de">
-              {current.german}
+              <DeWord text={current.german} />
               {canSpeak && verdict && (
                 <button type="button" className="ghost speak" title={t("vocab.listen")} onClick={() => speak(current.german)}>
                   🔊
                 </button>
               )}
             </div>
-            {current.plural && <div className="small muted">{t("vocab.pluralIs", { plural: current.plural })}</div>}
+            {current.plural && (
+              <div className="small muted">
+                Plural: <DeWord text={current.plural} plural />
+              </div>
+            )}
             <div className="flash-back">
               {current.english}
               {current.alternatives.length > 0 && <span className="small muted"> · {current.alternatives.join(", ")}</span>}

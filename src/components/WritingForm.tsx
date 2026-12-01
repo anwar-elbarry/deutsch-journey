@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { submitWriting, type CorrectState } from "@/app/actions";
 import type { PractiseWord } from "@/lib/vocab";
 import { usesWord } from "@/lib/word-match";
+import DeWord from "./DeWord";
 import { useT } from "./LangProvider";
 
 const SHOWN = 5;
@@ -79,7 +80,7 @@ export default function WritingForm({
               return (
                 <span key={w.german} className={`word-chip ${on ? "used" : ""}`} lang="de">
                   {on ? "✓ " : ""}
-                  <strong>{w.german}</strong> <span lang="en">{w.english}</span>
+                  <strong>{on ? w.german : <DeWord text={w.german} />}</strong> <span lang="en">{w.english}</span>
                 </span>
               );
             })}
