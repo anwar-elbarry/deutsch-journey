@@ -25,6 +25,8 @@ import type { MessageKey } from "@/lib/i18n";
 import { speak } from "@/lib/speech";
 import BodyOutline, { BODY_VIEWS } from "./BodyOutline";
 import DeWord from "./DeWord";
+import Photo from "./Photo";
+import { IMAGES } from "@/lib/content/images";
 import { useT } from "./LangProvider";
 import SpeakButton from "./SpeakButton";
 
@@ -52,9 +54,7 @@ function NounGrid({ items }: { items: Noun[] }) {
     <div className="noun-grid">
       {items.map((item) => (
         <button key={item.de} className="noun-card" onClick={() => speak(item.de)} title={item.en}>
-          <span className="noun-emoji" aria-hidden>
-            {item.emoji}
-          </span>
+          <Photo src={IMAGES[item.de]?.url} alt={item.en} emoji={item.emoji} />
           <DeWord text={item.de} plural={item.pluralOnly} />
           <span className="small muted">
             {item.en}
@@ -411,9 +411,7 @@ export default function Basics() {
         <div className="noun-grid mt">
           {JOBS.map((j) => (
             <button key={j.m} className="noun-card" onClick={() => speak(`${j.m}, ${j.f}`)}>
-              <span className="noun-emoji" aria-hidden>
-                {j.emoji}
-              </span>
+              <Photo src={IMAGES[j.m]?.url} alt={j.en} emoji={j.emoji} />
               <DeWord text={j.m} />
               <DeWord text={j.f} />
               <span className="small muted">{j.en}</span>
@@ -430,15 +428,16 @@ export default function Basics() {
         <div className="noun-grid">
           {WEATHER.map((w) => (
             <button key={w.de} className="noun-card" onClick={() => speak(w.de)}>
-              <span className="noun-emoji" aria-hidden>
-                {w.emoji}
-              </span>
+              <Photo src={IMAGES[w.de]?.url} alt={w.en} emoji={w.emoji} />
               <strong lang="de">{w.de}</strong>
               <span className="small muted">{w.en}</span>
             </button>
           ))}
         </div>
       </section>
+      <p className="small muted">
+        <a href="/basics/bildnachweise">{t("bas.credits")}</a>
+      </p>
     </div>
   );
 }

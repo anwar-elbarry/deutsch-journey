@@ -481,3 +481,7 @@ label.day-toggle input:focus-visible + span { outline: 2px solid var(--action-bl
 .body-list .chip.on, .body-list .chip.on:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); border-color: var(--accent); color: var(--text); }
 .body-svg, .hotspot { -webkit-tap-highlight-color: transparent; }
 .hotspot:focus, .hotspot:focus-visible { outline: none; }
+
+/* Photos on the Basics cards */
+.noun-photo { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 12px; background: var(--surface); margin-bottom: 4px; }
+.noun-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }

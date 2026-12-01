@@ -110,6 +110,11 @@ const M = {
   "bas.word": { de: "Wort", en: "Word" },
   "bas.example": { de: "Beispiel", en: "Example" },
   "bas.answer": { de: "Antwort", en: "Answer" },
+  "bas.credits": { de: "Bildnachweise", en: "Photo credits" },
+  "bas.creditsText": {
+    de: "Die Fotos stammen aus Wikimedia Commons und Wikipedia und stehen unter freien Lizenzen. Hier die Urheber und Lizenzen.",
+    en: "The photos come from Wikimedia Commons and Wikipedia under free licences. Here are the authors and licences.",
+  },
   "bas.onlyPlural": { de: "nur Plural", en: "plural only" },
   "art.legend": { de: "Artikel-Farben", en: "Article colours" },
   "nav.language": { de: "Sprache der App", en: "App language" },
