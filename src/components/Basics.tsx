@@ -23,6 +23,7 @@ import {
 } from "@/lib/content/basics";
 import type { MessageKey } from "@/lib/i18n";
 import { speak } from "@/lib/speech";
+import BodyFigure from "./BodyFigure";
 import DeWord from "./DeWord";
 import { useT } from "./LangProvider";
 import SpeakButton from "./SpeakButton";
@@ -190,48 +191,44 @@ function ClockTrainer() {
 function BodyMap() {
   const { t } = useT();
   const [active, setActive] = useState<number | null>(null);
+  const [side, setSide] = useState<"front" | "back">("front");
   const part = active !== null ? BODY[active] : null;
+  const pick = (i: number, say = false) => {
+    setActive(i);
+    setSide(BODY[i].side);
+    if (say) speak(BODY[i].de);
+  };
   return (
     <div className="body-map">
-      <svg viewBox="0 0 240 420" className="body-svg" role="img" aria-label={t("bas.body")}>
-        {/* a simple figure, drawn with lines and shapes */}
-        <path d="M86 46 Q120 2 154 46" className="body-hair" />
-        <circle cx="120" cy="55" r="34" className="body-shape" />
-        <ellipse cx="86" cy="56" rx="5" ry="9" className="body-shape" />
-        <ellipse cx="154" cy="56" rx="5" ry="9" className="body-shape" />
-        <circle cx="108" cy="47" r="3" className="body-line-fill" />
-        <circle cx="132" cy="47" r="3" className="body-line-fill" />
-        <path d="M120 50 L116 62 L122 62" className="body-line" />
-        <path d="M109 72 Q120 80 131 72" className="body-line" />
-        <rect x="111" y="88" width="18" height="18" className="body-shape" />
-        <path d="M72 112 Q120 100 168 112 L156 240 L84 240 Z" className="body-shape" />
-        <path d="M74 116 L48 250" className="body-limb" />
-        <path d="M166 116 L190 244" className="body-limb" />
-        <circle cx="46" cy="262" r="11" className="body-shape" />
-        <circle cx="191" cy="255" r="11" className="body-shape" />
-        <path d="M100 240 L94 390" className="body-limb" />
-        <path d="M140 240 L146 390" className="body-limb" />
-        <ellipse cx="88" cy="400" rx="16" ry="8" className="body-shape" />
-        <ellipse cx="152" cy="400" rx="16" ry="8" className="body-shape" />
-        {BODY.map((b, i) => (
-          <g
-            key={b.de}
-            className={`hotspot ${active === i ? "on" : ""}`}
-            tabIndex={0}
-            role="button"
-            aria-label={`${b.de} (${b.en})`}
-            onMouseEnter={() => setActive(i)}
-            onFocus={() => setActive(i)}
-            onClick={() => {
-              setActive(i);
-              speak(b.de);
-            }}
-          >
-            <circle cx={b.x} cy={b.y} r="11" className="hotspot-hit" />
-            <circle cx={b.x} cy={b.y} r="6" className="hotspot-dot" />
-          </g>
-        ))}
-      </svg>
+      <div className="stack" style={{ gap: 8 }}>
+        <div className="chips">
+          {(["front", "back"] as const).map((v) => (
+            <button key={v} className={`chip ${side === v ? "on" : ""}`} onClick={() => setSide(v)}>
+              {t(v === "front" ? "bas.bodyFront" : "bas.bodyBack")}
+            </button>
+          ))}
+        </div>
+        <svg viewBox="0 0 300 640" className="body-svg" role="img" aria-label={t("bas.body")}>
+          <BodyFigure back={side === "back"} />
+          {BODY.map((b, i) =>
+            b.side !== side ? null : (
+              <g
+                key={b.de}
+                className={`hotspot ${active === i ? "on" : ""}`}
+                tabIndex={0}
+                role="button"
+                aria-label={`${b.de} (${b.en})`}
+                onMouseEnter={() => setActive(i)}
+                onFocus={() => setActive(i)}
+                onClick={() => pick(i, true)}
+              >
+                <circle cx={b.x} cy={b.y} r="13" className="hotspot-hit" />
+                <circle cx={b.x} cy={b.y} r="6" className="hotspot-dot" />
+              </g>
+            ),
+          )}
+        </svg>
+      </div>
       <div className="stack" style={{ gap: 8 }}>
         <p className="small muted">{t("bas.bodyHint")}</p>
         <div className="body-label" aria-live="polite">
@@ -254,15 +251,7 @@ function BodyMap() {
         </div>
         <div className="body-list">
           {BODY.map((b, i) => (
-            <button
-              key={b.de}
-              className={`chip ${active === i ? "on" : ""}`}
-              onMouseEnter={() => setActive(i)}
-              onClick={() => {
-                setActive(i);
-                speak(b.de);
-              }}
-            >
+            <button key={b.de} className={`chip ${active === i ? "on" : ""}`} onMouseEnter={() => pick(i)} onClick={() => pick(i, true)}>
               <DeWord text={b.de} />
             </button>
           ))}

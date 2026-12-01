@@ -112,23 +112,51 @@ export const FOOD: Noun[] = [
   n("das Salz", "salt", "🧂"),
 ];
 
-/** Body parts, placed on the drawing (viewBox 0 0 240 420). */
-export const BODY: { de: string; en: string; plural?: string; x: number; y: number }[] = [
-  { de: "das Haar", en: "hair", plural: "die Haare", x: 120, y: 18 },
-  { de: "der Kopf", en: "head", plural: "die Köpfe", x: 146, y: 34 },
-  { de: "das Auge", en: "eye", plural: "die Augen", x: 110, y: 45 },
-  { de: "das Ohr", en: "ear", plural: "die Ohren", x: 89, y: 52 },
-  { de: "die Nase", en: "nose", plural: "die Nasen", x: 120, y: 57 },
-  { de: "der Mund", en: "mouth", plural: "die Münder", x: 120, y: 71 },
-  { de: "der Hals", en: "neck", plural: "die Hälse", x: 120, y: 96 },
-  { de: "die Schulter", en: "shoulder", plural: "die Schultern", x: 80, y: 116 },
-  { de: "der Arm", en: "arm", plural: "die Arme", x: 58, y: 170 },
-  { de: "der Bauch", en: "belly", plural: "die Bäuche", x: 120, y: 190 },
-  { de: "die Hand", en: "hand", plural: "die Hände", x: 186, y: 250 },
-  { de: "der Finger", en: "finger", plural: "die Finger", x: 46, y: 270 },
-  { de: "das Bein", en: "leg", plural: "die Beine", x: 100, y: 300 },
-  { de: "das Knie", en: "knee", plural: "die Knie", x: 141, y: 318 },
-  { de: "der Fuß", en: "foot", plural: "die Füße", x: 92, y: 402 },
+/**
+ * Body parts, with the point of the drawing (BodyFigure.tsx, viewBox 0 0 300 640) each one belongs to.
+ * `side` tells which view the point is on: the front view or the back view.
+ */
+export const BODY: { de: string; en: string; plural?: string; x: number; y: number; side: "front" | "back" }[] = [
+  // head
+  { de: "das Haar", en: "hair", plural: "die Haare", x: 150, y: 48, side: "front" },
+  { de: "die Stirn", en: "forehead", plural: "die Stirnen", x: 150, y: 70, side: "front" },
+  { de: "der Kopf", en: "head", plural: "die Köpfe", x: 193, y: 70, side: "front" },
+  { de: "die Augenbraue", en: "eyebrow", plural: "die Augenbrauen", x: 130, y: 82, side: "front" },
+  { de: "das Auge", en: "eye", plural: "die Augen", x: 170, y: 95, side: "front" },
+  { de: "das Ohr", en: "ear", plural: "die Ohren", x: 105, y: 102, side: "front" },
+  { de: "die Nase", en: "nose", plural: "die Nasen", x: 150, y: 112, side: "front" },
+  { de: "die Wange", en: "cheek", plural: "die Wangen", x: 124, y: 120, side: "front" },
+  { de: "der Mund", en: "mouth", plural: "die Münder", x: 168, y: 138, side: "front" },
+  { de: "die Lippe", en: "lip", plural: "die Lippen", x: 150, y: 147, side: "front" },
+  { de: "der Zahn", en: "tooth", plural: "die Zähne", x: 150, y: 132, side: "front" },
+  { de: "das Kinn", en: "chin", plural: "die Kinne", x: 150, y: 160, side: "front" },
+  { de: "der Hals", en: "neck", plural: "die Hälse", x: 150, y: 186, side: "front" },
+  // trunk
+  { de: "die Schulter", en: "shoulder", plural: "die Schultern", x: 92, y: 218, side: "front" },
+  { de: "die Brust", en: "chest", plural: "die Brüste", x: 150, y: 250, side: "front" },
+  { de: "der Bauch", en: "belly", plural: "die Bäuche", x: 150, y: 318, side: "front" },
+  { de: "der Bauchnabel", en: "belly button", plural: "die Bauchnabel", x: 150, y: 342, side: "front" },
+  { de: "die Hüfte", en: "hip", plural: "die Hüften", x: 106, y: 380, side: "front" },
+  { de: "der Rücken", en: "back", plural: "die Rücken", x: 150, y: 290, side: "back" },
+  { de: "der Po", en: "bottom", plural: "die Pos", x: 150, y: 385, side: "back" },
+  // arms
+  { de: "der Oberarm", en: "upper arm", plural: "die Oberarme", x: 70, y: 262, side: "front" },
+  { de: "der Ellbogen", en: "elbow", plural: "die Ellbogen", x: 60, y: 308, side: "front" },
+  { de: "der Arm", en: "arm", plural: "die Arme", x: 238, y: 280, side: "front" },
+  { de: "der Unterarm", en: "forearm", plural: "die Unterarme", x: 48, y: 352, side: "front" },
+  { de: "das Handgelenk", en: "wrist", plural: "die Handgelenke", x: 40, y: 390, side: "front" },
+  { de: "die Hand", en: "hand", plural: "die Hände", x: 262, y: 412, side: "front" },
+  { de: "der Finger", en: "finger", plural: "die Finger", x: 28, y: 432, side: "front" },
+  { de: "der Daumen", en: "thumb", plural: "die Daumen", x: 67, y: 404, side: "front" },
+  // legs
+  { de: "der Oberschenkel", en: "thigh", plural: "die Oberschenkel", x: 122, y: 454, side: "front" },
+  { de: "das Bein", en: "leg", plural: "die Beine", x: 178, y: 470, side: "front" },
+  { de: "das Knie", en: "knee", plural: "die Knie", x: 122, y: 494, side: "front" },
+  { de: "die Wade", en: "calf", plural: "die Waden", x: 178, y: 540, side: "back" },
+  { de: "der Knöchel", en: "ankle", plural: "die Knöchel", x: 122, y: 588, side: "front" },
+  { de: "die Ferse", en: "heel", plural: "die Fersen", x: 178, y: 612, side: "back" },
+  { de: "der Fuß", en: "foot", plural: "die Füße", x: 184, y: 616, side: "front" },
+  { de: "der Zeh", en: "toe", plural: "die Zehen", x: 104, y: 624, side: "front" },
 ];
 
 export const CLOTHES: Noun[] = [

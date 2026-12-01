@@ -462,17 +462,15 @@ label.day-toggle input:focus-visible + span { outline: 2px solid var(--action-bl
 .hand.hour { stroke-width: 7; }
 .hand.minute { stroke-width: 4; stroke: var(--accent); }
 .clock-center { fill: var(--text); }
-.body-map { display: grid; grid-template-columns: minmax(200px, 300px) 1fr; gap: 24px; align-items: start; margin-top: 8px; }
-@media (max-width: 640px) { .body-map { grid-template-columns: 1fr; } .body-svg { max-width: 260px; margin: 0 auto; } }
+.body-map { display: grid; grid-template-columns: minmax(220px, 320px) 1fr; gap: 24px; align-items: start; margin-top: 8px; }
+@media (max-width: 640px) { .body-map { grid-template-columns: 1fr; } .body-svg { max-width: 300px; margin: 0 auto; } }
 .body-svg { width: 100%; height: auto; }
-.body-shape { fill: color-mix(in srgb, var(--accent) 10%, var(--surface)); stroke: var(--text); stroke-width: 2.5; }
-.body-limb { fill: none; stroke: var(--text); stroke-width: 18; stroke-linecap: round; opacity: 0.85; }
-.body-line { fill: none; stroke: var(--text); stroke-width: 2.5; stroke-linecap: round; }
-.body-line-fill { fill: var(--text); }
-.body-hair { fill: none; stroke: var(--text); stroke-width: 9; stroke-linecap: round; }
+:root { --body-line: #2b2118; }
+@media (prefers-color-scheme: dark) { :root { --body-line: #efe6dc; } }
 .hotspot { cursor: pointer; outline: none; }
 .hotspot-hit { fill: transparent; }
-.hotspot-dot { fill: #e07b00; stroke: #fff; stroke-width: 2; transition: r 0.15s ease; }
+.hotspot-dot { fill: #e07b00; stroke: #fff; stroke-width: 2.5; transition: r 0.15s ease; }
+.hotspot-hit:hover ~ .hotspot-dot, .hotspot:hover .hotspot-dot { r: 8; }
 .hotspot.on .hotspot-dot, .hotspot:focus-visible .hotspot-dot { fill: var(--accent); r: 9; }
 .body-label { min-height: 70px; padding: 12px 16px; border-radius: var(--radius-box); background: var(--surface-2); }
 .big-word { font-size: 26px; font-family: var(--font-display); }

@@ -99,6 +99,8 @@ const M = {
   "bas.home": { de: "Wohnung & Möbel", en: "Home & furniture" },
   "bas.food": { de: "Essen & Trinken", en: "Food & drink" },
   "bas.body": { de: "Körperteile", en: "Body parts" },
+  "bas.bodyFront": { de: "Vorne", en: "Front" },
+  "bas.bodyBack": { de: "Hinten", en: "Back" },
   "bas.bodyHint": { de: "Zeig auf einen Punkt oder ein Wort.", en: "Point at a dot or a word." },
   "bas.clothes": { de: "Kleidung", en: "Clothes" },
   "bas.city": { de: "Stadt & Richtungen", en: "Town & directions" },
