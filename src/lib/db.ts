@@ -409,6 +409,12 @@ function connect(): Sql {
   return postgres(url!, {
     // Supabase's transaction pooler (port 6543) does not support prepared statements.
     prepare: false,
+    // Never send a second query down a connection before the first one has answered. The driver does that by
+    // default (up to 100 at once), and Supabase's transaction pooler can stall on it: the dashboard's 13
+    // parallel queries then hung the whole server instance. With 0, a connection that runs a query counts as
+    // full, and extra queries wait in the app for a free connection (1 would still allow one extra query).
+    // The option exists in the driver (src/index.js) but is missing from its TypeScript types.
+    ...({ max_pipeline: 0 } as object),
     // The app uses no custom or array column types: skip the type lookup each new connection would make.
     fetch_types: false,
     ssl: local ? false : "require",
