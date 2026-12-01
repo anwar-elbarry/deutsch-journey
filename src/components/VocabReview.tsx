@@ -6,7 +6,7 @@ import { finishVocabSession, gradeCard } from "@/app/learning-actions";
 import { checkAnswer, type Direction, type Reason, type Verdict } from "@/lib/answers";
 import type { MessageKey } from "@/lib/i18n";
 import { schedule, type Grade } from "@/lib/srs";
-import type { StudyCard } from "@/lib/vocab";
+import type { SessionCards, StudyCard } from "@/lib/vocab";
 import DeWord from "./DeWord";
 import { useT } from "./LangProvider";
 
@@ -42,7 +42,7 @@ function speak(text: string) {
   }
 }
 
-export default function VocabReview({ cards, practice = [] }: { cards: StudyCard[]; practice?: StudyCard[] }) {
+export default function VocabReview({ cards, practice = [] }: { cards: SessionCards; practice?: StudyCard[] }) {
   const { t } = useT();
   const [mode, setMode] = useState<Mode>("both");
   const [queue, setQueue] = useState<StudyCard[] | null>(null); // null = no session running
@@ -79,7 +79,7 @@ export default function VocabReview({ cards, practice = [] }: { cards: StudyCard
     }
   };
 
-  const available = mode === "both" ? cards : cards.filter((c) => c.direction === mode);
+  const available = cards[mode];
   const practiceAvailable = mode === "both" ? practice : practice.filter((c) => c.direction === mode);
   const current = queue?.[0];
 

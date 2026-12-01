@@ -123,11 +123,20 @@ export async function vocabStats(): Promise<VocabStats> {
   return { ...s };
 }
 
+/** The three choices of the review: both directions, or one of them. */
+export type ReviewMode = "both" | Direction;
+export type SessionCards = Record<ReviewMode, StudyCard[]>;
+
 /**
- * Cards for today's session in both directions: due reviews first, then new cards up to the daily limit.
- * New cards come German → English first, so a word is recognised before it has to be produced.
+ * Today's cards for each choice of direction.
+ * - Due reviews come first.
+ * - The daily limit (new_cards_per_day, 1 word = 2 cards) counts new WORDS: words with no card reviewed yet.
+ * - The second direction of a word already seen is not new: it is always offered (e.g. after learning
+ *   "die Steckdose → socket", the card "socket → die Steckdose" is ready).
+ * - Both directions: German → English first, so a word is recognised before it has to be produced,
+ *   then English + Arabic → German later in the session.
  */
-export async function dueCards(newPerDay = NEW_CARDS_PER_DAY): Promise<StudyCard[]> {
+export async function dueCards(newPerDay = NEW_CARDS_PER_DAY): Promise<SessionCards> {
   const limit = Math.min(MAX_NEW_CARDS_PER_DAY, Math.max(0, Math.round(newPerDay)));
   const sql = await getDb();
   const d0 = today();
@@ -138,31 +147,53 @@ export async function dueCards(newPerDay = NEW_CARDS_PER_DAY): Promise<StudyCard
     ...cardState(r),
   });
 
-  const due = (
-    await sql<(CardRow & VocabRow)[]>`
+  const [dueRows, [{ n: newWordsToday }], nextRows, freshRows] = await Promise.all([
+    sql<(CardRow & VocabRow)[]>`
       SELECT c.*, v.german, v.meaning, v.alternatives_json, v.arabic, v.plural, v.example
       FROM vocab_cards c JOIN vocab v ON v.id = c.vocab_id
       WHERE c.due_date IS NOT NULL AND c.due_date <= ${d0}
-      ORDER BY c.due_date, c.direction, c.vocab_id LIMIT ${SESSION_LIMIT}`
-  ).map(toCard);
-
-  const [{ n: introducedToday }] = await sql<{ n: number }[]>`
-    SELECT COUNT(*)::int AS n FROM (
-      SELECT vocab_id, direction FROM vocab_reviews GROUP BY vocab_id, direction HAVING MIN(date) = ${d0}
-    ) AS first_seen`;
-  const room = Math.max(0, Math.min(limit - introducedToday, SESSION_LIMIT - due.length));
-  const fresh = (
-    await sql<(CardRow & VocabRow)[]>`
+      ORDER BY c.due_date, c.direction, c.vocab_id LIMIT ${SESSION_LIMIT}`,
+    // Words seen for the very first time today (in any direction).
+    sql<{ n: number }[]>`
+      SELECT COUNT(*)::int AS n FROM (
+        SELECT vocab_id FROM vocab_reviews GROUP BY vocab_id HAVING MIN(date) = ${d0}
+      ) AS first_seen`,
+    // Never-reviewed cards of words already seen in the other direction.
+    sql<(CardRow & VocabRow)[]>`
       SELECT c.*, v.german, v.meaning, v.alternatives_json, v.arabic, v.plural, v.example
       FROM vocab_cards c JOIN vocab v ON v.id = c.vocab_id
-      WHERE c.due_date IS NULL ORDER BY c.direction, c.vocab_id LIMIT ${room}`
-  ).map(toCard);
-  return [...due, ...fresh];
+      WHERE c.due_date IS NULL
+        AND EXISTS (SELECT 1 FROM vocab_cards s WHERE s.vocab_id = c.vocab_id AND s.last_reviewed IS NOT NULL)
+      ORDER BY c.vocab_id LIMIT ${SESSION_LIMIT}`,
+    // Brand-new words, oldest first, with both their cards.
+    sql<(CardRow & VocabRow)[]>`
+      SELECT c.*, v.german, v.meaning, v.alternatives_json, v.arabic, v.plural, v.example
+      FROM vocab_cards c JOIN vocab v ON v.id = c.vocab_id
+      WHERE c.due_date IS NULL
+        AND NOT EXISTS (SELECT 1 FROM vocab_cards s WHERE s.vocab_id = c.vocab_id AND s.last_reviewed IS NOT NULL)
+      ORDER BY c.vocab_id, c.direction LIMIT ${2 * MAX_NEW_CARDS_PER_DAY}`,
+  ]);
+  const due = dueRows.map(toCard);
+  const next = nextRows.map(toCard);
+  const fresh = freshRows.map(toCard);
+
+  // New words allowed today: half the card limit (each word has 2 cards), minus the words already started today.
+  const wordRoom = Math.max(0, Math.ceil(limit / 2) - newWordsToday);
+  const newWordIds = [...new Set(fresh.map((c) => c.vocab_id))].slice(0, wordRoom);
+  const newCards = fresh.filter((c) => newWordIds.includes(c.vocab_id));
+  const cap = (cards: StudyCard[]) => cards.slice(0, SESSION_LIMIT);
+  const of = (cards: StudyCard[], d: Direction) => cards.filter((c) => c.direction === d);
+
+  return {
+    both: cap([...due, ...next, ...of(newCards, "de_en"), ...of(newCards, "en_de")]),
+    de_en: cap([...of(due, "de_en"), ...of(next, "de_en"), ...of(newCards, "de_en")]),
+    en_de: cap([...of(due, "en_de"), ...of(next, "en_de"), ...of(newCards, "en_de")]),
+  };
 }
 
 /**
  * Cards for an extra practice round when nothing is due: cards already studied but not due today,
- * hardest first (answered wrongly before, low ease, interval still short). Practising them does not
+ * the hardest `limit` of each direction (answered wrongly before, low ease, interval still short). Practising them does not
  * change their schedule.
  */
 export async function practiceCards(limit = 40): Promise<StudyCard[]> {
@@ -171,9 +202,14 @@ export async function practiceCards(limit = 40): Promise<StudyCard[]> {
   const rows = await sql<(CardRow & VocabRow)[]>`
     SELECT c.*, v.german, v.meaning, v.alternatives_json, v.arabic, v.plural, v.example
     FROM vocab_cards c JOIN vocab v ON v.id = c.vocab_id
-    WHERE c.last_reviewed IS NOT NULL AND c.due_date > ${d0}
-    ORDER BY c.lapses > 0 DESC, c.ease, c.interval_days, c.last_reviewed DESC
-    LIMIT ${limit}`;
+    WHERE (c.vocab_id, c.direction) IN (
+      SELECT vocab_id, direction FROM (
+        SELECT vocab_id, direction,
+               ROW_NUMBER() OVER (PARTITION BY direction ORDER BY lapses > 0 DESC, ease, interval_days, last_reviewed DESC) AS n
+        FROM vocab_cards WHERE last_reviewed IS NOT NULL AND due_date > ${d0}
+      ) AS ranked WHERE n <= ${limit}
+    )
+    ORDER BY c.lapses > 0 DESC, c.ease, c.interval_days, c.last_reviewed DESC`;
   return rows.map((r) => ({ vocab_id: r.vocab_id, direction: r.direction, ...toWordData(r), ...cardState(r) }));
 }
 

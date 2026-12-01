@@ -378,8 +378,8 @@ const M = {
   },
   "settings.newCards": { de: "Neue Karten pro Tag (new cards per day)", en: "New cards per day" },
   "settings.newCardsHint": {
-    de: "1 Wort = 2 Karten. Mehr neue Karten heute = mehr Wiederholungen in den nächsten Tagen.",
-    en: "1 word = 2 cards. More new cards today means more reviews in the next days.",
+    de: "1 Wort = 2 Karten (20 = 10 neue Wörter pro Tag). Die zweite Richtung eines Wortes, das du schon kennst, zählt nicht dazu. Mehr neue Karten = mehr Wiederholungen in den nächsten Tagen.",
+    en: "1 word = 2 cards (20 = 10 new words a day). The second direction of a word you've already seen doesn't count. More new cards means more reviews in the next days.",
   },
   "settings.nicosTarget": { de: "Nicos Weg: finish by", en: "Nicos Weg: finish by" },
   "settings.writing": { de: "Schreiben (writing)", en: "Writing" },
