@@ -3,7 +3,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { getDb, insertPlan, NOW } from "@/lib/db";
+import { applyTaskList, getDb, insertPlan, NOW } from "@/lib/db";
 import { addDays, today } from "@/lib/dates";
 import { AUTH_COOKIE, checkPassword, requireAuth, sessionToken } from "@/lib/auth";
 import { correctGerman, CorrectionError, hasApiKey, openRouterKey } from "@/lib/ai";
@@ -172,6 +172,14 @@ export async function deleteSession(id: number) {
 }
 
 // ---------- tasks ----------
+/** Replaces the open milestones with the list that matches the current plan. Done tasks and your own tasks stay. */
+export async function updateTaskList() {
+  await requireAuth();
+  const sql = await getDb();
+  await sql.begin((tx) => applyTaskList(tx));
+  refreshAll();
+}
+
 export async function addTask(form: FormData) {
   await requireAuth();
   const title = str(form, "title");

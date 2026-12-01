@@ -2,9 +2,11 @@ import { requirePage } from "@/lib/auth";
 import { formatDate, today } from "@/lib/dates";
 import { TASK_CATEGORY_KEYS, taskCategoryLabel } from "@/lib/i18n";
 import { getT } from "@/lib/lang";
-import { currentPhase, getPhases, getTasks, type Task } from "@/lib/queries";
+import { currentPhase, getPhases, getSettings, getTasks, type Task } from "@/lib/queries";
+import { TASKS_VERSION } from "@/lib/seed";
 import { addTask } from "@/app/actions";
 import TaskRow from "@/components/TaskRow";
+import UpdateTasksButton from "@/components/UpdateTasksButton";
 
 export default async function TasksPage({ searchParams }: { searchParams: Promise<{ show?: string }> }) {
   await requirePage();
@@ -13,6 +15,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   const hideDone = show !== "all";
   const phases = await getPhases();
   const tasks = await getTasks();
+  const outdated = (await getSettings()).tasks_version !== TASKS_VERSION;
   const current = currentPhase(phases);
   const d0 = today();
   const done = tasks.filter((task) => task.status === "done").length;
@@ -36,6 +39,14 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
           {hideDone ? <a href="?show=all">{t("tasks.showDone")}</a> : <a href="?">{t("tasks.hideDone")}</a>}
         </p>
       </div>
+
+      {outdated && (
+        <div className="card" style={{ marginBottom: 16 }}>
+          <h2>{t("tasks.updateTitle")}</h2>
+          <p className="small muted">{t("tasks.updateText")}</p>
+          <UpdateTasksButton />
+        </div>
+      )}
 
       <div className="card" style={{ marginBottom: 16 }}>
         <h2>{t("tasks.new")}</h2>

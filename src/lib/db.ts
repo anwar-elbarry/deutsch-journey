@@ -1,6 +1,6 @@
 import "server-only";
 import postgres from "postgres";
-import { DEFAULT_SETTINGS, PHASES, PLAN_BLOCKS, PLAN_VERSION, type PlanBlock } from "./seed";
+import { DEFAULT_SETTINGS, OLD_PHASE_KEYS, PHASES, PLAN_BLOCKS, PLAN_VERSION, TASKS_VERSION, type PlanBlock } from "./seed";
 
 export type Sql = postgres.Sql;
 type Tx = postgres.TransactionSql;
@@ -180,24 +180,47 @@ export async function insertPlan(tx: Sql | Tx, blocks: PlanBlock[]) {
     ON CONFLICT (key) DO UPDATE SET value = excluded.value`;
 }
 
+/**
+ * Puts the phases and milestones of the current plan in place. Tasks already done and tasks you added
+ * yourself (sort 99) stay, moved to the matching new phase; open milestones of an older list are replaced.
+ */
+export async function applyTaskList(tx: Sql | Tx) {
+  const phases = PHASES.map((p, i) => ({ key: p.key, name: p.name, start_date: p.start, end_date: p.end, sort: i }));
+  await tx`
+    INSERT INTO phases ${tx(phases)}
+    ON CONFLICT (key) DO UPDATE SET name = excluded.name, start_date = excluded.start_date, end_date = excluded.end_date, sort = excluded.sort`;
+  for (const [oldKey, newKey] of Object.entries(OLD_PHASE_KEYS)) {
+    await tx`UPDATE tasks SET phase_key = ${newKey} WHERE phase_key = ${oldKey}`;
+  }
+  await tx`DELETE FROM phases WHERE key NOT IN ${tx(PHASES.map((p) => p.key))}`;
+  await tx`DELETE FROM tasks WHERE sort < 99 AND status <> 'done'`;
+  const kept = new Set((await tx<{ title: string }[]>`SELECT title FROM tasks`).map((r) => r.title.toLowerCase()));
+  // A milestone is skipped when you already have it, or a task of the old list it replaces (e.g. already done).
+  const have = (t: { title: string; replaces?: string[] }) =>
+    [t.title, ...(t.replaces ?? [])].some((title) => kept.has(title.toLowerCase()));
+  const tasks = PHASES.flatMap((p) =>
+    p.tasks.filter((t) => !have(t)).map((t, j) => ({
+      title: t.title,
+      phase_key: p.key,
+      category: t.category,
+      due_date: t.due,
+      checkpoint: t.checkpoint ? 1 : 0,
+      sort: j,
+    })),
+  );
+  if (tasks.length) await tx`INSERT INTO tasks ${tx(tasks)}`;
+  // The B1 exam is on 3–4 May 2027: fix the earlier default date unless it was changed by hand.
+  await tx`UPDATE settings SET value = '2027-05-03' WHERE key = 'b1_exam_date' AND value = '2027-05-15'`;
+  await tx`
+    INSERT INTO settings (key, value) VALUES ('tasks_version', ${TASKS_VERSION})
+    ON CONFLICT (key) DO UPDATE SET value = excluded.value`;
+}
+
 // Few statements on purpose: each one is a round trip to the database.
 async function seed(tx: Tx) {
   const [{ phases, blocks }] = await tx<{ phases: number; blocks: number }[]>`
     SELECT (SELECT COUNT(*)::int FROM phases) AS phases, (SELECT COUNT(*)::int FROM schedule_blocks) AS blocks`;
-  if (phases === 0) {
-    await tx`INSERT INTO phases ${tx(PHASES.map((p, i) => ({ key: p.key, name: p.name, start_date: p.start, end_date: p.end, sort: i })))}`;
-    const tasks = PHASES.flatMap((p) =>
-      p.tasks.map((t, j) => ({
-        title: t.title,
-        phase_key: p.key,
-        category: t.category,
-        due_date: p.end,
-        checkpoint: t.checkpoint ? 1 : 0,
-        sort: j,
-      })),
-    );
-    if (tasks.length) await tx`INSERT INTO tasks ${tx(tasks)}`;
-  }
+  if (phases === 0) await applyTaskList(tx);
   if (blocks === 0) await insertPlan(tx, PLAN_BLOCKS);
   const settings = Object.entries(DEFAULT_SETTINGS).map(([key, value]) => ({ key, value }));
   await tx`INSERT INTO settings ${tx(settings)} ON CONFLICT (key) DO NOTHING`;

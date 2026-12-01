@@ -173,6 +173,16 @@ const M = {
   "tasks.overdue": { de: "überfällig", en: "overdue" },
   "tasks.markInProgress": { de: "Als „in Arbeit“ markieren", en: "Mark as in progress" },
   "tasks.backToTodo": { de: "Zurück zu „offen“", en: "Back to to-do" },
+  "tasks.updateTitle": { de: "Neue Aufgabenliste für deinen Plan", en: "New task list for your plan" },
+  "tasks.updateText": {
+    de: "Die Aufgaben passen jetzt zum Wochenplan: nur einmalige Meilensteine (tägliche Gewohnheiten stehen im Tagesplan), jede mit eigenem Datum, B1-Prüfung am 3.–4. Mai. Erledigte und eigene Aufgaben bleiben.",
+    en: "The tasks now match the weekly plan: one-off milestones only (daily habits are in the daily plan), each with its own date, and the B1 exam on 3–4 May. Done tasks and tasks you added yourself stay.",
+  },
+  "tasks.update": { de: "Aufgaben aktualisieren", en: "Update tasks" },
+  "tasks.updateConfirm": {
+    de: "Offene Aufgaben aus der alten Liste werden ersetzt. Erledigte und eigene Aufgaben bleiben. Weiter?",
+    en: "Open tasks from the old list will be replaced. Done tasks and your own tasks stay. Continue?",
+  },
   "tasks.doneToast": { de: "Erledigt: {name}", en: "Done: {name}" },
   "tasks.confirmDelete": { de: "„{name}“ löschen?", en: "Delete “{name}”?" },
 
