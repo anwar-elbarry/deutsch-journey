@@ -3,7 +3,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { applyTaskList, getDb, insertPlan, NOW } from "@/lib/db";
+import { applyTaskList, getDb, insertPlan, NOW, syncAutoTasks } from "@/lib/db";
 import { addDays, today } from "@/lib/dates";
 import { AUTH_COOKIE, checkPassword, requireAuth, sessionToken } from "@/lib/auth";
 import { correctGerman, CorrectionError, hasApiKey, openRouterKey } from "@/lib/ai";
@@ -62,6 +62,7 @@ export async function logBlockTime(blockId: number, date: string, minutes: numbe
         VALUES (${date}, ${block.category}, ${rounded}, ${`Plan: ${block.activity} #${blockId}`}, ${blockId})`;
     }
   });
+  await syncAutoTasks();
   refreshAll();
 }
 
@@ -124,6 +125,7 @@ export async function logLessons(count: number) {
   if (!Number.isInteger(count) || count === 0 || Math.abs(count) > 20) return;
   const sql = await getDb();
   await sql`INSERT INTO lesson_log (date, count) VALUES (${today()}, ${count})`;
+  await syncAutoTasks();
   refreshAll();
 }
 
@@ -145,6 +147,7 @@ export async function setLessonsForDays(entries: { date: string; count: number }
       if (e.count > 0) await tx`INSERT INTO lesson_log (date, count) VALUES (${e.date}, ${e.count})`;
     }
   });
+  await syncAutoTasks();
   refreshAll();
 }
 
@@ -156,6 +159,7 @@ export async function logSession(category: string, minutes: number, note = "") {
   await sql`
     INSERT INTO sessions (date, category, minutes, note)
     VALUES (${today()}, ${category}, ${Math.round(minutes * 10) / 10}, ${note.slice(0, 200)})`;
+  await syncAutoTasks();
   refreshAll();
 }
 
@@ -168,6 +172,7 @@ export async function deleteSession(id: number) {
   if (!Number.isInteger(id)) return;
   const sql = await getDb();
   await sql`DELETE FROM sessions WHERE id = ${id}`;
+  await syncAutoTasks();
   refreshAll();
 }
 
@@ -200,7 +205,7 @@ export async function setTaskStatus(id: number, status: "todo" | "doing" | "done
   if (!Number.isInteger(id) || !["todo", "doing", "done"].includes(status)) return;
   const sql = await getDb();
   await sql`
-    UPDATE tasks SET status = ${status}, done_at = ${status === "done" ? sql.unsafe(NOW) : null}
+    UPDATE tasks SET status = ${status}, done_at = ${status === "done" ? sql.unsafe(NOW) : null}, auto = NULL
     WHERE id = ${id}`;
   refreshAll();
 }
@@ -229,6 +234,7 @@ export async function saveSettings(form: FormData) {
     if (key === "ui_language" && v !== "de" && v !== "en") continue;
     if (v) await setSetting(key, v.slice(0, 100));
   }
+  await syncAutoTasks();
   refreshAll();
 }
 

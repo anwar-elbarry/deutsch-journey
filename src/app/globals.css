@@ -373,3 +373,8 @@ label.day-toggle input:focus-visible + span { outline: 2px solid var(--action-bl
 .lesson-days { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px 16px; margin-top: 10px; }
 .lesson-day { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--text); }
 .lesson-day input { width: 58px; height: 34px; min-height: 0; padding: 4px 8px; text-align: center; }
+
+/* Tasks: when an automatic milestone ticks itself */
+.auto-hint { margin-top: 4px; font-size: 12px; line-height: 1.35; }
+.lesson-day input[aria-invalid="true"] { border-color: var(--bad, #e30000); color: var(--bad, #e30000); }
+.bad-text { color: var(--bad, #e30000); }

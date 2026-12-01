@@ -2,7 +2,8 @@ import { requirePage } from "@/lib/auth";
 import { formatDate, today } from "@/lib/dates";
 import { TASK_CATEGORY_KEYS, taskCategoryLabel } from "@/lib/i18n";
 import { getT } from "@/lib/lang";
-import { currentPhase, getPhases, getSettings, getTasks, type Task } from "@/lib/queries";
+import { autoHint } from "@/lib/auto-hint";
+import { currentPhase, getPhases, getSettings, getTasks, num, type Task } from "@/lib/queries";
 import { TASKS_VERSION } from "@/lib/seed";
 import { addTask } from "@/app/actions";
 import TaskRow from "@/components/TaskRow";
@@ -15,7 +16,9 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   const hideDone = show !== "all";
   const phases = await getPhases();
   const tasks = await getTasks();
-  const outdated = (await getSettings()).tasks_version !== TASKS_VERSION;
+  const settings = await getSettings();
+  const outdated = settings.tasks_version !== TASKS_VERSION;
+  const nicosTotal = num(settings, "nicos_total_lessons", 228);
   const current = currentPhase(phases);
   const d0 = today();
   const done = tasks.filter((task) => task.status === "done").length;
@@ -26,6 +29,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
       task={task}
       categoryLabel={taskCategoryLabel(lang, task.category)}
       overdue={!!task.due_date && task.due_date < d0 && task.status !== "done"}
+      autoHint={autoHint(t, task.auto, nicosTotal)}
     />
   );
   const loose = tasks.filter((task) => !task.phase_key && visible(task));

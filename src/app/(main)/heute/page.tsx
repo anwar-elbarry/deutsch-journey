@@ -1,12 +1,24 @@
+import Link from "next/link";
 import { requirePage } from "@/lib/auth";
 import { formatDate, formatMinutes, today, weekday } from "@/lib/dates";
-import { sessionNote, studyLabel } from "@/lib/i18n";
+import { sessionNote, studyLabel, taskCategoryLabel } from "@/lib/i18n";
 import { getT } from "@/lib/lang";
-import { blockMinutes, blocksForDate, getSettings, minutesByDay, num, sessionsForDate, weekPlan } from "@/lib/queries";
+import { autoHint } from "@/lib/auto-hint";
+import {
+  blockMinutes,
+  blocksForDate,
+  getSettings,
+  minutesByDay,
+  num,
+  openTasksDueSoon,
+  sessionsForDate,
+  weekPlan,
+} from "@/lib/queries";
 import { PLAN_VERSION, STUDY_CATEGORIES } from "@/lib/seed";
 import { addBlock } from "@/app/actions";
 import BlockRow from "@/components/BlockRow";
 import LoadPlanButton from "@/components/LoadPlanButton";
+import TaskRow from "@/components/TaskRow";
 import ScheduleFields from "@/components/ScheduleFields";
 import { activityLabel } from "@/lib/i18n";
 
@@ -16,13 +28,16 @@ export default async function TodayPage() {
   const d0 = today();
   const settings = await getSettings();
   const goal = num(settings, "daily_goal_minutes", 300);
-  const [blocks, week, logged, sessions, todayByDay] = await Promise.all([
+  const [blocks, week, logged, sessions, todayByDay, weekTasks] = await Promise.all([
     blocksForDate(d0),
     weekPlan(d0),
     blockMinutes(d0),
     sessionsForDate(d0),
     minutesByDay(d0, d0, true),
+    // Open tasks due in the next 7 days, overdue ones included.
+    openTasksDueSoon(6),
   ]);
+  const nicosTotal = num(settings, "nicos_total_lessons", 228);
   const weekSuggested = week.rows.reduce((s, r) => s + r.suggested, 0);
   const weekLogged = week.rows.reduce((s, r) => s + r.logged, 0);
   const newPlanAvailable = settings.plan_version !== PLAN_VERSION;
@@ -105,6 +120,29 @@ export default async function TodayPage() {
         </div>
 
         <div className="stack" style={{ gap: 20 }}>
+        <div className="card">
+          <div className="row between">
+            <h2>{t("today.tasksWeek")}</h2>
+            <Link href="/aufgaben" className="small">
+              {t("today.allTasks")}
+            </Link>
+          </div>
+          {weekTasks.length === 0 ? (
+            <p className="muted small">{t("today.tasksWeekEmpty")}</p>
+          ) : (
+            weekTasks.map((task) => (
+              <TaskRow
+                key={task.id}
+                task={task}
+                categoryLabel={taskCategoryLabel(lang, task.category)}
+                overdue={!!task.due_date && task.due_date < d0}
+                showDue={task.due_date ? `${weekday(task.due_date, lang)} ${formatDate(task.due_date, lang)}` : undefined}
+                autoHint={autoHint(t, task.auto, nicosTotal)}
+              />
+            ))
+          )}
+        </div>
+
         <div className="card">
           <h2>{t("today.logged")}</h2>
           {sessions.length === 0 ? (

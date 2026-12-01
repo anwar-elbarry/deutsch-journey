@@ -8,7 +8,21 @@ import { showToast } from "./Toaster";
 
 const NEXT: Record<Task["status"], Task["status"]> = { todo: "done", doing: "done", done: "todo" };
 
-export default function TaskRow({ task, categoryLabel, overdue }: { task: Task; categoryLabel: string; overdue: boolean }) {
+export default function TaskRow({
+  task,
+  categoryLabel,
+  overdue,
+  autoHint,
+  showDue,
+}: {
+  task: Task;
+  categoryLabel: string;
+  overdue: boolean;
+  /** When the milestone ticks itself; shown as an "automatic" badge. */
+  autoHint?: string;
+  /** Formatted due date, shown as a badge (the Heute page lists tasks from several phases). */
+  showDue?: string;
+}) {
   const [pending, start] = useTransition();
   const [status, setStatus] = useOptimistic(task.status);
   const { t } = useT();
@@ -44,8 +58,11 @@ export default function TaskRow({ task, categoryLabel, overdue }: { task: Task; 
         <div className="row small" style={{ gap: 6, marginTop: 2 }}>
           <span className="badge">{categoryLabel}</span>
           {status === "doing" && <span className="badge warn">{t("tasks.inProgress")}</span>}
-          {overdue && <span className="badge bad">{t("tasks.overdue")}</span>}
+          {showDue && <span className={`badge ${overdue ? "bad" : ""}`}>{showDue}</span>}
+          {overdue && !showDue && <span className="badge bad">{t("tasks.overdue")}</span>}
+          {autoHint && <span className="badge ok">⚡ {t("tasks.auto")}</span>}
         </div>
+        {autoHint && !done && <div className="small muted auto-hint">{autoHint}</div>}
       </div>
       {!done && (
         <button

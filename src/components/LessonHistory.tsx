@@ -4,6 +4,8 @@ import { useState, useTransition } from "react";
 import { setLessonsForDays } from "@/app/actions";
 import { useT } from "./LangProvider";
 
+const MAX_PER_DAY = 40;
+
 interface Day {
   date: string;
   /** e.g. "Mon 23 Nov 2026" */
@@ -21,6 +23,12 @@ export default function LessonHistory({ days }: { days: Day[] }) {
   const value = (d: Day) => values[d.date] ?? String(d.count);
   const changed = days.filter((d) => values[d.date] !== undefined && Number(values[d.date] || 0) !== d.count);
   const total = days.reduce((sum, d) => sum + (Number(value(d)) || 0), 0);
+  // Same limits as the server: whole numbers from 0 to 40 lessons a day.
+  const invalid = (d: Day) => {
+    const n = Number(value(d) || 0);
+    return !Number.isInteger(n) || n < 0 || n > MAX_PER_DAY;
+  };
+  const hasInvalid = days.some(invalid);
 
   const save = () =>
     start(async () => {
@@ -41,7 +49,8 @@ export default function LessonHistory({ days }: { days: Day[] }) {
               type="number"
               inputMode="numeric"
               min={0}
-              max={40}
+              max={MAX_PER_DAY}
+              aria-invalid={invalid(d)}
               value={value(d)}
               onChange={(e) => {
                 setSaved(false);
@@ -53,10 +62,16 @@ export default function LessonHistory({ days }: { days: Day[] }) {
       </div>
       <div className="row between mt">
         <span className="small muted">
-          {saved && changed.length === 0 ? `✓ ${t("common.saved")} · ` : ""}
-          {t("lesson.historyTotal", { n: total })}
+          {hasInvalid ? (
+            <span className="bad-text">{t("lesson.historyInvalid", { max: MAX_PER_DAY })}</span>
+          ) : (
+            <>
+              {saved && changed.length === 0 ? `✓ ${t("common.saved")} · ` : ""}
+              {t("lesson.historyTotal", { n: total })}
+            </>
+          )}
         </span>
-        <button className="primary" disabled={pending || changed.length === 0} onClick={save}>
+        <button className="primary" disabled={pending || changed.length === 0 || hasInvalid} onClick={save}>
           {pending ? "…" : t("common.save")}
         </button>
       </div>

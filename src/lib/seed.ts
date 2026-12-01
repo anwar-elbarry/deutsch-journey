@@ -2,6 +2,18 @@
 
 export type Category = "german" | "electrical" | "applications" | "visa";
 
+/**
+ * Milestones the app can check from its own data tick themselves (see syncAutoTasks in db.ts):
+ * routine: 10+ words and a first review · nicos_*: Nicos Weg lesson count · first_mock: a practice test of 2 h+.
+ */
+export const AUTO_KEYS = ["routine", "nicos_a1", "nicos_a2", "nicos_b1", "first_mock"] as const;
+export type AutoKey = (typeof AUTO_KEYS)[number];
+
+/** Lesson where each Nicos Weg level ends: an estimate of a third of the course per level. */
+export function nicosLevelEnds(total: number): Record<"nicos_a1" | "nicos_a2" | "nicos_b1", number> {
+  return { nicos_a1: Math.round(total / 3), nicos_a2: Math.round((total * 2) / 3), nicos_b1: total };
+}
+
 export interface PhaseSeed {
   key: string;
   name: string;
@@ -11,11 +23,11 @@ export interface PhaseSeed {
    * One-off milestones only. Daily habits (lessons, vocabulary, speaking…) live in the weekly plan
    * (PLAN_BLOCKS), which tracks them day by day.
    */
-  tasks: { title: string; category: Category; due: string; checkpoint?: boolean; replaces?: string[] }[];
+  tasks: { title: string; category: Category; due: string; checkpoint?: boolean; replaces?: string[]; auto?: AutoKey }[];
 }
 
 /** Bump when PHASES changes: the Tasks page then offers to update the task list. */
-export const TASKS_VERSION = "2";
+export const TASKS_VERSION = "3";
 
 // Phases follow the weekly plan: Dec–Feb A1 → A2, March to the B1 exam on 3–4 May 2027,
 // B2 until the exam on 7–8 July 2027, then applications. Nicos Weg dates assume 15 lessons a week.
@@ -26,12 +38,14 @@ export const PHASES: PhaseSeed[] = [
     start: "2026-12-01",
     end: "2027-02-28",
     tasks: [
-      { title: "Set up the daily routine in the app: vocabulary every morning, new words every evening", category: "german", due: "2026-12-06", replaces: ["Install Anki and start the daily routine"] },
+      { title: "Set up the daily routine in the app: vocabulary every morning, new words every evening", category: "german", due: "2026-12-06", replaces: ["Install Anki and start the daily routine"], auto: "routine" },
       { title: "Get a grammar book (Menschen / Schritte international A1–A2)", category: "german", due: "2026-12-13", replaces: ["Get a grammar book (Menschen / Schritte international A1)"] },
       { title: "Find 2–3 regular speaking partners (Discord, Tandem / HelloTalk) who agree to correct you", category: "german", due: "2026-12-20" },
-      { title: "Nicos Weg A1 finished + DW A1 placement test", category: "german", due: "2026-12-31", checkpoint: true, replaces: ["DW A1 placement test"] },
+      { title: "Nicos Weg A1 finished", category: "german", due: "2026-12-31", replaces: ["Nicos Weg A1 finished + DW A1 placement test"], auto: "nicos_a1" },
+      { title: "DW A1 placement test", category: "german", due: "2027-01-03", checkpoint: true, replaces: ["Nicos Weg A1 finished + DW A1 placement test"] },
       { title: "Contact 5–10 electricians about a Praktikum (May–June)", category: "electrical", due: "2027-01-31" },
-      { title: "Nicos Weg A2 finished + DW A2 placement test", category: "german", due: "2027-02-07", checkpoint: true, replaces: ["DW A2 placement test"] },
+      { title: "Nicos Weg A2 finished", category: "german", due: "2027-02-07", replaces: ["Nicos Weg A2 finished + DW A2 placement test"], auto: "nicos_a2" },
+      { title: "DW A2 placement test", category: "german", due: "2027-02-10", checkpoint: true, replaces: ["Nicos Weg A2 finished + DW A2 placement test"] },
       { title: "Book the Goethe B1 exam (3–4 May 2027)", category: "german", due: "2027-02-15", replaces: ["Book the B1 exam (Goethe / telc) for end of April or May"] },
     ],
   },
@@ -41,8 +55,8 @@ export const PHASES: PhaseSeed[] = [
     start: "2027-03-01",
     end: "2027-05-04",
     tasks: [
-      { title: "First full B1 mock under time (note the score of each module)", category: "german", due: "2027-03-06" },
-      { title: "Nicos Weg B1 finished", category: "german", due: "2027-03-14", checkpoint: true },
+      { title: "First full B1 mock under time (note the score of each module)", category: "german", due: "2027-03-06", auto: "first_mock" },
+      { title: "Nicos Weg B1 finished", category: "german", due: "2027-03-14", checkpoint: true, auto: "nicos_b1" },
       { title: "Confirm the Praktikum dates", category: "electrical", due: "2027-03-31" },
       { title: "Full B1 mock passed comfortably (≥ 70 in every module)", category: "german", due: "2027-04-24", checkpoint: true, replaces: ["Full B1 practice test passed comfortably"] },
       { title: "Take the Goethe B1 exam (3–4 May 2027)", category: "german", due: "2027-05-04", checkpoint: true, replaces: ["Take the B1 exam (Goethe, 3–4 May 2027)"] },

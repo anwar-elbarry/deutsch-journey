@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { getDb } from "@/lib/db";
+import { getDb, syncAutoTasks } from "@/lib/db";
 import { addDays, today } from "@/lib/dates";
 import { requireAuth } from "@/lib/auth";
 import { AiError, hasApiKey, MISTAKE_CATEGORIES } from "@/lib/ai";
@@ -179,6 +179,7 @@ export async function gradeCard(vocabId: number, direction: Direction, grade: Gr
 
 export async function finishVocabSession() {
   await requireAuth();
+  await syncAutoTasks();
   refreshAll();
 }
 

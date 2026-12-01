@@ -68,6 +68,7 @@ const M = {
     de: "Wie viele Lektionen hast du an jedem Tag gemacht? Daraus berechnet die App dein Tempo und die Prognose.",
     en: "How many lessons did you do on each day? The pace and the forecast are calculated from these.",
   },
+  "lesson.historyInvalid": { de: "Pro Tag 0 bis {max} Lektionen.", en: "0 to {max} lessons per day." },
   "lesson.historyTotal": { de: "Summe: {n} Lektionen", en: "Total: {n} lessons" },
   "lesson.undo": { de: "Eine Lektion zurücknehmen", en: "Undo one lesson" },
 
@@ -183,6 +184,26 @@ const M = {
     de: "Offene Aufgaben aus der alten Liste werden ersetzt. Erledigte und eigene Aufgaben bleiben. Weiter?",
     en: "Open tasks from the old list will be replaced. Done tasks and your own tasks stay. Continue?",
   },
+  "tasks.auto": { de: "automatisch", en: "automatic" },
+  "tasks.autoRoutine": {
+    de: "Hakt sich selbst ab, sobald du 10 Wörter hast und deine erste Wiederholung gemacht hast.",
+    en: "Ticks itself once you have 10 words and have done your first review.",
+  },
+  "tasks.autoNicos": {
+    de: "Hakt sich selbst ab, wenn dein Nicos-Weg-Zähler Lektion {n} erreicht (geschätzt: ein Drittel des Kurses pro Niveau).",
+    en: "Ticks itself when your Nicos Weg count reaches lesson {n} (estimate: a third of the course per level).",
+  },
+  "tasks.autoMock": {
+    de: "Hakt sich selbst ab, wenn du ein Prüfungstraining von 2 Stunden oder mehr einträgst.",
+    en: "Ticks itself when you log a practice test of 2 hours or more.",
+  },
+  "tasks.autoManual": {
+    de: "Hakst du sie selbst ab (oder wieder auf), entscheidest ab dann du.",
+    en: "If you tick or untick it yourself, you decide from then on.",
+  },
+  "today.tasksWeek": { de: "Aufgaben diese Woche (tasks this week)", en: "Tasks this week" },
+  "today.tasksWeekEmpty": { de: "Diese Woche ist keine Aufgabe fällig. 🎉", en: "No task due this week. 🎉" },
+  "today.allTasks": { de: "Alle Aufgaben →", en: "All tasks →" },
   "tasks.doneToast": { de: "Erledigt: {name}", en: "Done: {name}" },
   "tasks.confirmDelete": { de: "„{name}“ löschen?", en: "Delete “{name}”?" },
 

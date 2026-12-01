@@ -23,6 +23,8 @@ export interface Task {
   checkpoint: number;
   status: "todo" | "doing" | "done";
   done_at: string | null;
+  /** Set when the milestone ticks itself from the app's data (see syncAutoTasks). */
+  auto: string | null;
 }
 
 export interface Block {
