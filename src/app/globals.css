@@ -372,7 +372,9 @@ label.day-toggle input:focus-visible + span { outline: 2px solid var(--action-bl
 .lesson-history summary { cursor: pointer; color: var(--link-blue); }
 .lesson-days { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px 16px; margin-top: 10px; }
 .lesson-day { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--text); }
-.lesson-day input { width: 58px; height: 34px; min-height: 0; padding: 4px 8px; text-align: center; }
+/* No up/down arrows: on Windows they cover the digits in a narrow field. */
+.lesson-day input { width: 64px; height: 36px; min-height: 0; padding: 4px 6px; text-align: center; font-size: 16px; font-variant-numeric: tabular-nums; -moz-appearance: textfield; appearance: textfield; }
+.lesson-day input::-webkit-outer-spin-button, .lesson-day input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 
 /* Tasks: when an automatic milestone ticks itself */
 .auto-hint { margin-top: 4px; font-size: 12px; line-height: 1.35; }

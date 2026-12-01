@@ -409,16 +409,10 @@ function connect(): Sql {
   return postgres(url!, {
     // Supabase's transaction pooler (port 6543) does not support prepared statements.
     prepare: false,
-    // Never send a second query down a connection before the first one has answered. The driver does that by
-    // default (up to 100 at once), and Supabase's transaction pooler can stall on it: the dashboard's 13
-    // parallel queries then hung the whole server instance. With 0, a connection that runs a query counts as
-    // full, and extra queries wait in the app for a free connection (1 would still allow one extra query).
-    // The option exists in the driver (src/index.js) but is missing from its TypeScript types.
-    ...({ max_pipeline: 0 } as object),
     // The app uses no custom or array column types: skip the type lookup each new connection would make.
     fetch_types: false,
     ssl: local ? false : "require",
-    max: 6,
+    max: MAX_CONNECTIONS,
     idle_timeout: 20,
     connect_timeout: 15,
     onnotice: () => {},
@@ -427,19 +421,81 @@ function connect(): Sql {
   });
 }
 
+/** Connections per server instance. */
+const MAX_CONNECTIONS = 6;
+
+/**
+ * At most MAX_CONNECTIONS queries or transactions run at the same time, so each one has a connection of its own.
+ * Without this limit the driver "pipelines" extra queries: it sends them down a connection that is still waiting
+ * for an answer, and Supabase's transaction pooler can stall on that (the dashboard runs 13 queries at once and
+ * hung the whole server instance). The driver's own switch (max_pipeline: 0) can't be used: it breaks sql.begin.
+ */
+function limitConcurrency(sql: Sql): Sql {
+  let running = 0;
+  const waiting: (() => void)[] = [];
+  const acquire = () =>
+    running < MAX_CONNECTIONS
+      ? (running++, Promise.resolve())
+      : new Promise<void>((resolve) => waiting.push(() => (running++, resolve())));
+  const release = () => {
+    running--;
+    waiting.shift()?.();
+  };
+  const run = <T>(start: () => PromiseLike<T>): Promise<T> =>
+    acquire().then(() => Promise.resolve(start()).finally(release));
+
+  /**
+   * A query only runs when it is awaited (its then() is called). Queries used as fragments inside another
+   * query, e.g. sql`AND x = 1`, are never awaited, so they take no slot.
+   */
+  const limitQuery = <Q>(query: Q): Q => {
+    if (!query || typeof (query as { then?: unknown }).then !== "function") return query;
+    const q = query as unknown as PromiseLike<unknown> & { then: PromiseLike<unknown>["then"] };
+    const originalThen = q.then.bind(q);
+    let result: Promise<unknown> | undefined;
+    const started = () => (result ??= run(() => ({ then: originalThen }) as PromiseLike<unknown>));
+    q.then = ((onFulfilled, onRejected) => started().then(onFulfilled, onRejected)) as typeof q.then;
+    // The driver's catch() and finally() start the query too: route them through the limit as well.
+    const p = q as unknown as { catch: (f: (e: unknown) => unknown) => Promise<unknown>; finally: (f: () => void) => Promise<unknown> };
+    p.catch = (onRejected) => started().catch(onRejected);
+    p.finally = (onFinally) => started().finally(onFinally);
+    return query;
+  };
+
+  return new Proxy(sql, {
+    // sql`...` and sql(rows) / sql(identifier) helpers
+    apply(target, thisArg, args) {
+      return limitQuery(Reflect.apply(target, thisArg, args));
+    },
+    get(target, prop, receiver) {
+      const value = Reflect.get(target, prop, receiver);
+      if (prop === "begin") {
+        // A transaction holds one connection from start to end: one slot for its whole duration.
+        return (...args: unknown[]) => run(() => (value as (...a: unknown[]) => PromiseLike<unknown>).apply(target, args));
+      }
+      if (prop === "unsafe") {
+        return (...args: unknown[]) => limitQuery((value as (...a: unknown[]) => unknown).apply(target, args));
+      }
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  }) as Sql;
+}
+
 // One client and one setup per server instance (and across hot reloads in development).
-const g = globalThis as unknown as { __sql?: Sql; __dbReady?: Promise<void> };
+const g = globalThis as unknown as { __sql?: Sql; __limited?: Sql; __dbReady?: Promise<void> };
 
 /** The database client, after the tables exist. */
 export async function getDb(): Promise<Sql> {
   try {
     g.__sql ??= connect();
+    g.__limited ??= limitConcurrency(g.__sql);
+    // The setup uses the raw client: it runs before anything else, inside one transaction.
     g.__dbReady ??= withTimeout(setup(g.__sql), 30_000).catch((error) => {
       g.__dbReady = undefined; // try again on the next request
       throw error;
     });
     await g.__dbReady;
-    return g.__sql;
+    return g.__limited;
   } catch (error) {
     // Shown in the Vercel logs. /api/health shows the same explanation in the browser.
     console.error(`[database] ${describeDbError(error)}`);
