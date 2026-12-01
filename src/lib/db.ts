@@ -301,10 +301,39 @@ async function setup(sql: Sql) {
     if ((error as { code?: string }).code !== "42P01") throw error; // 42P01: the table doesn't exist yet
   }
   await sql.begin(async (tx) => {
+    // Never wait forever: if a lock isn't free within 10 s (e.g. a stuck connection holds it), give up.
+    // The request fails with an error and the next request tries again, instead of every page hanging.
+    await tx`SET LOCAL lock_timeout = '10s'`;
+    await tx`SET LOCAL statement_timeout = '60s'`;
     // Several serverless instances can start at the same time: only one sets up the database at once.
     await tx`SELECT pg_advisory_xact_lock(724801)`;
+    // Another instance may have finished the setup while this one waited for the lock: then there is nothing to do.
+    // (Running the schema again would take locks on every table for nothing.)
+    const [{ ready }] = await tx<{ ready: boolean }[]>`
+      SELECT to_regclass('public.settings') IS NOT NULL AS ready`;
+    if (ready) {
+      const [row] = await tx<{ value: string }[]>`SELECT value FROM settings WHERE key = 'schema_version'`;
+      if (row?.value === SCHEMA_VERSION) return;
+    }
     await tx.unsafe(SCHEMA).simple();
     await seed(tx);
+  });
+}
+
+/** Rejects after `ms`, so a request never waits forever for the database setup. */
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`Database setup took more than ${ms / 1000} s.`)), ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
   });
 }
 
@@ -342,6 +371,9 @@ export function describeDbError(error: unknown): string {
   if (/tenant or user not found/i.test(msg)) {
     return "Supabase doesn't recognise the user in DATABASE_URL. With the pooler, the user must be postgres.<project-ref> exactly as in the string from Connect → Transaction pooler.";
   }
+  if (code === "55P03" || code === "57014") {
+    return "The database is busy: another connection holds a lock (often a connection left open during a deployment). The next request tries again. If it lasts more than a minute, end the stuck connections (README: \"If pages never load\").";
+  }
   if (code === "ENOTFOUND" || code === "EAI_AGAIN") return "The database host in DATABASE_URL doesn't exist. Copy the string again from Supabase (Connect → Transaction pooler).";
   if (code === "CONNECT_TIMEOUT" || code === "ETIMEDOUT" || code === "ECONNREFUSED" || code === "ENETUNREACH") {
     return "Could not reach the database. Check that the Supabase project is not paused and that DATABASE_URL is the Transaction pooler string (port 6543).";
@@ -376,7 +408,7 @@ const g = globalThis as unknown as { __sql?: Sql; __dbReady?: Promise<void> };
 export async function getDb(): Promise<Sql> {
   try {
     g.__sql ??= connect();
-    g.__dbReady ??= setup(g.__sql).catch((error) => {
+    g.__dbReady ??= withTimeout(setup(g.__sql), 30_000).catch((error) => {
       g.__dbReady = undefined; // try again on the next request
       throw error;
     });

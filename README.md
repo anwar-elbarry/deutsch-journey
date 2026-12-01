@@ -49,6 +49,25 @@ Then open the app, log in, and add your OpenRouter key and model under **Einstel
 
 **If the app shows a server error**, open `https://<your-app>.vercel.app/api/health`. It checks the database connection and says what to fix (variable missing, password placeholder left in, direct connection instead of the pooler, wrong password, paused project …), without showing the connection string. Remember that a change to an environment variable only applies after a **Redeploy** (Deployments → ⋯ → Redeploy).
 
+**If pages never load** (the grey placeholder stays, while `/api/health` works), a database connection is probably stuck in the middle of a transaction and holds a lock. In Supabase, open the **SQL Editor** and look at the open transactions:
+
+```sql
+select pid, state, wait_event_type, now() - xact_start as open_for, left(query, 80) as query
+from pg_stat_activity
+where datname = current_database() and pid <> pg_backend_pid() and xact_start is not null
+order by xact_start;
+```
+
+Then end the ones that are stuck (open for more than a minute, idle in a transaction or waiting for a lock):
+
+```sql
+select pid, pg_terminate_backend(pid)
+from pg_stat_activity
+where datname = current_database() and pid <> pg_backend_pid() and usename = 'postgres'
+  and (state = 'idle in transaction' or wait_event_type = 'Lock')
+  and now() - xact_start > interval '1 minute';
+```
+
 AI requests (writing correction, cards, drills, weekly review) can take a while with large models. Functions may run for up to 300 seconds (`maxDuration` in `src/app/(main)/layout.tsx`), which is the limit on Vercel's Hobby plan with fluid compute (the default for new projects).
 
 ## Run locally
