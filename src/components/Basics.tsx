@@ -23,7 +23,7 @@ import {
 } from "@/lib/content/basics";
 import type { MessageKey } from "@/lib/i18n";
 import { speak } from "@/lib/speech";
-import BodyFigure from "./BodyFigure";
+import BodyOutline, { BODY_VIEWS } from "./BodyOutline";
 import DeWord from "./DeWord";
 import { useT } from "./LangProvider";
 import SpeakButton from "./SpeakButton";
@@ -208,8 +208,8 @@ function BodyMap() {
             </button>
           ))}
         </div>
-        <svg viewBox="0 0 300 640" className="body-svg" role="img" aria-label={t("bas.body")}>
-          <BodyFigure back={side === "back"} />
+        <svg viewBox={BODY_VIEWS[side]} className="body-svg" role="img" aria-label={t("bas.body")}>
+          <BodyOutline view={side} />
           {BODY.map((b, i) =>
             b.side !== side ? null : (
               <g
@@ -222,8 +222,8 @@ function BodyMap() {
                 onFocus={() => setActive(i)}
                 onClick={() => pick(i, true)}
               >
-                <circle cx={b.x} cy={b.y} r="13" className="hotspot-hit" />
-                <circle cx={b.x} cy={b.y} r="6" className="hotspot-dot" />
+                <circle cx={b.x} cy={b.y} r="14" className="hotspot-hit" />
+                <circle cx={b.x} cy={b.y} r="6.5" className="hotspot-dot" />
               </g>
             ),
           )}

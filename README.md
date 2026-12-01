@@ -104,3 +104,8 @@ A key saved in the settings is stored as plain text in the `settings` table of y
 - Application tracker (company shortlist, status pipeline, follow-ups)
 - German interview simulator
 - PWA with reminders
+
+## Credits
+
+- Body drawing on the Basics page: [Human body with blank labels](https://commons.wikimedia.org/wiki/File:Human_body_with_blank_labels.svg) by Šlomo, Wikimedia Commons, CC0 (public domain).
+- Icons: [Lucide](https://lucide.dev) (ISC licence).
