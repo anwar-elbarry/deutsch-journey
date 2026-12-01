@@ -292,6 +292,20 @@ export async function nicosStats(settings: Record<string, string>): Promise<Nico
   };
 }
 
+/** Lessons logged on each of the last `days` days, newest first (days without lessons count 0). */
+export async function lessonsByDay(days = 14): Promise<{ date: string; count: number }[]> {
+  const sql = await getDb();
+  const d0 = today();
+  const from = addDays(d0, 1 - days);
+  const rows = await sql<{ date: string; n: number }[]>`
+    SELECT date, SUM(count)::int AS n FROM lesson_log WHERE date BETWEEN ${from} AND ${d0} GROUP BY date`;
+  const byDate = new Map(rows.map((r) => [r.date, r.n]));
+  return Array.from({ length: days }, (_, i) => {
+    const date = addDays(d0, -i);
+    return { date, count: byDate.get(date) ?? 0 };
+  });
+}
+
 // ---------- writing journal ----------
 export interface Writing {
   id: number;

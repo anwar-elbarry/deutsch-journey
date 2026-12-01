@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { getDb, insertPlan, NOW } from "@/lib/db";
-import { today } from "@/lib/dates";
+import { addDays, today } from "@/lib/dates";
 import { AUTH_COOKIE, checkPassword, requireAuth, sessionToken } from "@/lib/auth";
 import { correctGerman, CorrectionError, hasApiKey, openRouterKey } from "@/lib/ai";
 import { checkKey, listModels, type KeyCheck } from "@/lib/openrouter";
@@ -124,6 +124,27 @@ export async function logLessons(count: number) {
   if (!Number.isInteger(count) || count === 0 || Math.abs(count) > 20) return;
   const sql = await getDb();
   await sql`INSERT INTO lesson_log (date, count) VALUES (${today()}, ${count})`;
+  refreshAll();
+}
+
+/** Sets how many lessons were done on each given day (for days before the app was used, or to fix a mistake). */
+export async function setLessonsForDays(entries: { date: string; count: number }[]) {
+  await requireAuth();
+  if (!Array.isArray(entries)) return;
+  const d0 = today();
+  const oldest = addDays(d0, -60);
+  const valid = entries
+    .slice(0, 60)
+    .filter((e) => e && DATE_RE.test(e.date) && e.date >= oldest && e.date <= d0)
+    .filter((e) => Number.isInteger(e.count) && e.count >= 0 && e.count <= 40);
+  if (!valid.length) return;
+  const sql = await getDb();
+  await sql.begin(async (tx) => {
+    for (const e of valid) {
+      await tx`DELETE FROM lesson_log WHERE date = ${e.date}`;
+      if (e.count > 0) await tx`INSERT INTO lesson_log (date, count) VALUES (${e.date}, ${e.count})`;
+    }
+  });
   refreshAll();
 }
 

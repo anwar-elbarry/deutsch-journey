@@ -15,6 +15,7 @@ import {
   minutesByDay,
   nextCheckpoint,
   nicosStats,
+  lessonsByDay,
   num,
   openTasksDueSoon,
   streak,
@@ -22,6 +23,7 @@ import {
 } from "@/lib/queries";
 import { STUDY_CATEGORIES } from "@/lib/seed";
 import LessonButtons from "@/components/LessonButtons";
+import LessonHistory from "@/components/LessonHistory";
 
 function Countdown({ label, date, t, lang }: { label: string; date: string; t: T; lang: Lang }) {
   const days = daysBetween(today(), date);
@@ -37,6 +39,16 @@ function Countdown({ label, date, t, lang }: { label: string; date: string; t: T
   );
 }
 
+/** "Mon 23 Nov" / "Mo., 23. Nov.": short, without the year. */
+function shortDay(date: string, lang: "de" | "en"): string {
+  return new Date(`${date}T12:00:00Z`).toLocaleDateString(lang === "de" ? "de-DE" : "en-GB", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  });
+}
+
 export default async function Dashboard() {
   await requirePage();
   const { t, lang } = await getT();
@@ -47,7 +59,7 @@ export default async function Dashboard() {
 
   const weekStart = addDays(d0, -6);
   // Independent queries run at the same time: each one is a round trip to the database.
-  const [week, weekCats, nicos, phases, checkpoint, dueSoon, blocks, logged, s, totalMinutes, vocab, sinceReview] =
+  const [week, weekCats, nicos, phases, checkpoint, dueSoon, blocks, logged, s, totalMinutes, vocab, sinceReview, lessonDays] =
     await Promise.all([
       minutesByDay(weekStart, d0, true),
       minutesByCategory(weekStart, d0),
@@ -61,6 +73,7 @@ export default async function Dashboard() {
       totalGermanMinutes(),
       vocabStats(),
       daysSinceLastReview(),
+      lessonsByDay(14),
     ]);
   const todayMin = week.get(d0) ?? 0;
   const weekDays = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
@@ -156,6 +169,9 @@ export default async function Dashboard() {
             {nicos.projectedFinish && <> · {t("dash.forecast", { date: formatDate(nicos.projectedFinish, lang) })}</>}
           </p>
           <LessonButtons todayCount={nicos.todayCount} />
+          <LessonHistory
+            days={lessonDays.map((d) => ({ ...d, label: shortDay(d.date, lang) }))}
+          />
         </div>
       </div>
 

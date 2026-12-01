@@ -63,6 +63,12 @@ const M = {
   // ---- Nicos Weg buttons ----
   "lesson.add1": { de: "+ 1 Lektion", en: "+ 1 lesson" },
   "lesson.today": { de: "heute: {n}", en: "today: {n}" },
+  "lesson.history": { de: "Vergangene Tage eintragen (edit past days)", en: "Edit past days" },
+  "lesson.historyHint": {
+    de: "Wie viele Lektionen hast du an jedem Tag gemacht? Daraus berechnet die App dein Tempo und die Prognose.",
+    en: "How many lessons did you do on each day? The pace and the forecast are calculated from these.",
+  },
+  "lesson.historyTotal": { de: "Summe: {n} Lektionen", en: "Total: {n} lessons" },
   "lesson.undo": { de: "Eine Lektion zurücknehmen", en: "Undo one lesson" },
 
   // ---- today ----

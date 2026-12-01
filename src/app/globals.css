@@ -367,3 +367,9 @@ label.day-toggle input:focus-visible + span { outline: 2px solid var(--action-bl
 .word-chip span { color: var(--muted); }
 .word-chip.used { border-color: var(--ok); color: var(--ok); background: color-mix(in srgb, var(--ok) 10%, transparent); }
 .word-chip.used span { color: inherit; opacity: 0.8; }
+
+/* Nicos Weg: lessons per day for the last two weeks */
+.lesson-history summary { cursor: pointer; color: var(--link-blue); }
+.lesson-days { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px 16px; margin-top: 10px; }
+.lesson-day { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--text); }
+.lesson-day input { width: 58px; height: 34px; min-height: 0; padding: 4px 8px; text-align: center; }
