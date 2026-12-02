@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requirePage } from "@/lib/auth";
 import { hasApiKey, MISTAKE_CATEGORIES } from "@/lib/ai";
 import { mistakeLabel } from "@/lib/i18n";
+import { dayOf, formatDate } from "@/lib/dates";
 import { getT } from "@/lib/lang";
 import { getDrill, getDrills, isCorrect } from "@/lib/learning";
 import { mistakeStats } from "@/lib/queries";
@@ -40,7 +41,7 @@ export default async function DrillsPage({ searchParams }: { searchParams: Promi
 
       {!hasKey && (
         <div className="error-box" style={{ marginBottom: 16 }}>
-          {t("write.noKey")} <Link href="/einstellungen">{t("nav.settings")}</Link> {t("write.noKeyEnd")}
+          {t("write.noKey")} <Link href="/einstellungen">{t("nav.settings")}</Link> {t("drill.noKeyEnd")}
         </div>
       )}
 
@@ -99,13 +100,13 @@ export default async function DrillsPage({ searchParams }: { searchParams: Promi
                   </div>
                   {hasKey &&
                     drill.feedback === null &&
-                    drill.items.some((item, i) => (drill.answers?.[i] ?? "").trim() && !isCorrect(item, drill.answers?.[i] ?? "")) && (
+                    drill.items.some((item, i) => (drill.answers?.[i] ?? "").trim() && !isCorrect(item, drill.answers?.[i] ?? "", drill.category)) && (
                       <DrillExplainLoader id={drill.id} />
                     )}
                   <ol className="drill-list">
                     {drill.items.map((item, i) => {
                       const given = drill.answers?.[i] ?? "";
-                      const ok = isCorrect(item, given);
+                      const ok = isCorrect(item, given, drill.category);
                       return (
                         <li key={i}>
                           <Sentence text={item.sentence}>
@@ -159,7 +160,7 @@ export default async function DrillsPage({ searchParams }: { searchParams: Promi
                   {d.title} <span className="badge">{mistakeLabel(lang, d.category)}</span>
                 </span>
                 <span className="muted">
-                  {d.created_at.slice(0, 10)} ·{" "}
+                  {formatDate(dayOf(d.created_at), lang)} ·{" "}
                   {d.completed_at ? `${d.score}/${d.total}` : <span className="badge warn">{t("drill.open")}</span>}
                 </span>
               </Link>

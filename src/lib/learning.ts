@@ -1,7 +1,18 @@
 import "server-only";
 import { getDb, NOW, plain } from "./db";
 import { addDays, daysBetween, today } from "./dates";
-import { minutesByCategory, minutesByDay, mistakeStats, nextCheckpoint, nicosStats, num, streak } from "./queries";
+import {
+  blocksForDate,
+  getBlocks,
+  minutesByCategory,
+  minutesByDay,
+  mistakeStats,
+  nextCheckpoint,
+  nicosStats,
+  num,
+  streak,
+} from "./queries";
+import { STUDY_CATEGORIES } from "./seed";
 
 // =====================================================================
 // Mistake drills
@@ -89,17 +100,26 @@ function normalize(s: string): string {
     .trim();
 }
 
-export function isCorrect(item: DrillItem, answer: string): boolean {
+/**
+ * A gap at the start of the sentence takes a capital letter only because it starts the sentence, so
+ * "die" counts for "Die" there (the hints are written in lower case, e.g. "(der/die/das)"). Not in
+ * capitalisation drills, where that capital letter is the point of the exercise.
+ */
+export function isCorrect(item: DrillItem, answer: string, category = ""): boolean {
   const given = normalize(answer);
   if (!given) return false;
-  return [item.answer, ...item.alternatives].some((a) => normalize(a) === given);
+  const atStart = item.sentence.trimStart().startsWith("___") && category !== "Groß- / Kleinschreibung";
+  const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+  return [item.answer, ...item.alternatives].some(
+    (a) => normalize(a) === given || (atStart && cap(normalize(a)) === cap(given)),
+  );
 }
 
 export async function completeDrill(id: number, answers: string[]): Promise<void> {
   const drill = await getDrill(id);
   if (!drill || drill.completed_at) return;
   const given = drill.items.map((_, i) => (answers[i] ?? "").slice(0, 300));
-  const score = drill.items.filter((item, i) => isCorrect(item, given[i])).length;
+  const score = drill.items.filter((item, i) => isCorrect(item, given[i], drill.category)).length;
   const sql = await getDb();
   await sql`
     UPDATE drills SET answers_json = ${JSON.stringify(given)}, score = ${score}, completed_at = ${sql.unsafe(NOW)}
@@ -121,7 +141,7 @@ export async function acceptDrillAnswer(id: number, index: number): Promise<void
   const given = drill?.answers?.[index]?.trim();
   if (!drill || !item || !given || !drill.feedback?.[index]?.also_correct) return;
   const items = drill.items.map((x, i) => (i === index ? { ...x, alternatives: [...x.alternatives, given] } : x));
-  const score = items.filter((x, i) => isCorrect(x, drill.answers?.[i] ?? "")).length;
+  const score = items.filter((x, i) => isCorrect(x, drill.answers?.[i] ?? "", drill.category)).length;
   const feedback = { ...drill.feedback, [index]: { ...drill.feedback[index], accepted: true } };
   const sql = await getDb();
   await sql`
@@ -184,7 +204,7 @@ export async function weekStats(settings: Record<string, string>): Promise<WeekS
   const streakMin = num(settings, "streak_min_minutes", 60);
   const titles = (rows: { title: string }[]) => rows.map((r) => r.title);
 
-  const [days, previous, currentStreak, categories, nicos, checkpoint, mistakes, [c], doneRows, overdueRows] =
+  const [days, previous, currentStreak, categories, nicos, checkpoint, mistakes, [c], doneRows, overdueRows, blocks] =
     await Promise.all([
       minutesByDay(from, to, true),
       minutesByDay(prevFrom, prevTo, true),
@@ -222,14 +242,22 @@ export async function weekStats(settings: Record<string, string>): Promise<WeekS
         SELECT title FROM tasks WHERE status = 'done' AND left(done_at, 10) BETWEEN ${from} AND ${to}`,
       sql<{ title: string }[]>`
         SELECT title FROM tasks WHERE status <> 'done' AND due_date < ${to} ORDER BY due_date LIMIT 10`,
+      getBlocks(),
     ]);
+
+  // The target is what the weekly plan suggested for these seven days (German blocks only).
+  const german = new Set<string>(STUDY_CATEGORIES.filter((x) => x.german).map((x) => x.key));
+  let planned = 0;
+  for (let i = 0; i < 7; i++) {
+    for (const b of await blocksForDate(addDays(from, i), blocks)) if (german.has(b.category)) planned += b.suggested_minutes;
+  }
 
   return {
     from,
     to,
     germanMinutes: Math.round(sum(days)),
     previousGermanMinutes: Math.round(sum(previous)),
-    targetMinutes: num(settings, "daily_goal_minutes", 300) * 5,
+    targetMinutes: planned || num(settings, "daily_goal_minutes", 300) * 6,
     daysStudied: [...days.values()].filter((m) => m >= streakMin).length,
     streak: currentStreak,
     byCategory: categories.map((x) => ({ category: x.category, minutes: Math.round(x.m) })),

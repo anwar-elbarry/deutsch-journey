@@ -3,12 +3,22 @@
 export const TIME_ZONE = process.env.APP_TIME_ZONE || "Africa/Casablanca";
 
 export function today(): string {
+  return localDate(new Date());
+}
+
+function localDate(at: Date): string {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: TIME_ZONE,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
-  }).format(new Date());
+  }).format(at);
+}
+
+/** "2026-12-01 23:30:00" stored in UTC → the day in the app's time zone ("2026-12-02" in Casablanca). */
+export function dayOf(utcTimestamp: string): string {
+  const at = new Date(utcTimestamp.replace(" ", "T") + "Z");
+  return Number.isNaN(at.getTime()) ? utcTimestamp.slice(0, 10) : localDate(at);
 }
 
 function toUTC(d: string): number {

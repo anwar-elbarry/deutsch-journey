@@ -2,6 +2,7 @@ import { requirePage } from "@/lib/auth";
 import { formatDate, today } from "@/lib/dates";
 import { TASK_CATEGORY_KEYS, taskCategoryLabel } from "@/lib/i18n";
 import { getT } from "@/lib/lang";
+import { phaseName } from "@/lib/plan-text";
 import { autoHint } from "@/lib/auto-hint";
 import { currentPhase, getPhases, getSettings, getTasks, num, type Task } from "@/lib/queries";
 import { TASKS_VERSION } from "@/lib/seed";
@@ -65,7 +66,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
               <option value="">—</option>
               {phases.map((p) => (
                 <option key={p.key} value={p.key}>
-                  {p.name}
+                  {phaseName(lang, p.name)}
                 </option>
               ))}
             </select>
@@ -106,7 +107,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
             <summary>
               <div className="row between">
                 <strong>
-                  {p.name} {isCurrent && <span className="badge gold">{t("tasks.current")}</span>}
+                  {phaseName(lang, p.name)} {isCurrent && <span className="badge gold">{t("tasks.current")}</span>}
                 </strong>
                 <span className="small muted">
                   {formatDate(p.start_date, lang)} – {formatDate(p.end_date, lang)} · {p.done}/{p.total}

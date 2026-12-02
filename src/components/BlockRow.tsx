@@ -6,23 +6,27 @@ import { formatDate, formatMinutes } from "@/lib/dates";
 import { activityLabel } from "@/lib/i18n";
 import type { Block } from "@/lib/queries";
 import { useT } from "./LangProvider";
+import { blockDetail } from "@/lib/plan-text";
 import ScheduleFields, { weekdayNames } from "./ScheduleFields";
 
 interface Props {
   block: Block;
   /** Minutes already logged today for this block. */
   logged: number;
+  /** Minutes from the timer or the vocabulary trainer that count for this block. */
+  fromTimer: number;
   date: string;
   categories: { key: string; label: string }[];
 }
 
-export default function BlockRow({ block, logged, date, categories }: Props) {
+export default function BlockRow({ block, logged, fromTimer, date, categories }: Props) {
   const { t, lang } = useT();
   const [pending, start] = useTransition();
   const [value, setValue] = useState(logged > 0 ? String(Math.round(logged)) : "");
   const [editing, setEditing] = useState(false);
   const name = activityLabel(lang, block.activity);
-  const done = logged > 0;
+  const total = logged + fromTimer;
+  const done = total > 0;
   const suggested = block.suggested_minutes;
 
   // Keep the field in step with what is saved (after a save, or when the day changes).
@@ -32,7 +36,7 @@ export default function BlockRow({ block, logged, date, categories }: Props) {
   const typed = value.trim() === "" ? 0 : Number(value);
   const valid = Number.isFinite(typed) && typed >= 0 && typed <= 600;
   const changed = valid && Math.round(typed) !== Math.round(logged);
-  const pct = Math.min(100, (logged / suggested) * 100);
+  const pct = Math.min(100, (total / suggested) * 100);
 
   if (editing) {
     return (
@@ -105,7 +109,7 @@ export default function BlockRow({ block, logged, date, categories }: Props) {
             </button>
           </span>
         </div>
-        {block.detail && <div className="small muted">{block.detail}</div>}
+        {block.detail && <div className="small muted">{blockDetail(lang, block.detail)}</div>}
         <div className="suggested">
           {t("today.suggested", { time: formatMinutes(suggested) })}
           {block.days !== "1234567" && (
@@ -144,13 +148,16 @@ export default function BlockRow({ block, logged, date, categories }: Props) {
             </button>
           )}
           {done && (
-            <span className={`small ${logged >= suggested ? "logged-ok" : "muted"}`}>
-              {t("today.loggedMin", { time: formatMinutes(logged), suggested: formatMinutes(suggested) })}
+            <span className={`small ${total >= suggested ? "logged-ok" : "muted"}`}>
+              {t("today.loggedMin", { time: formatMinutes(total), suggested: formatMinutes(suggested) })}
             </span>
           )}
         </form>
+        {fromTimer > 0 && (
+          <div className="small muted">{t("today.fromTimer", { time: formatMinutes(fromTimer) })}</div>
+        )}
         {done && (
-          <div className={`bar ${logged >= suggested ? "ok" : ""}`} style={{ marginTop: 8 }}>
+          <div className={`bar ${total >= suggested ? "ok" : ""}`} style={{ marginTop: 8 }}>
             <span style={{ width: `${pct}%` }} />
           </div>
         )}

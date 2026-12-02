@@ -4,6 +4,7 @@ import { useOptimistic, useTransition } from "react";
 import { deleteTask, setTaskStatus } from "@/app/actions";
 import type { Task } from "@/lib/queries";
 import { useT } from "./LangProvider";
+import { taskTitle } from "@/lib/plan-text";
 import { showToast } from "./Toaster";
 
 const NEXT: Record<Task["status"], Task["status"]> = { todo: "done", doing: "done", done: "todo" };
@@ -25,7 +26,8 @@ export default function TaskRow({
 }) {
   const [pending, start] = useTransition();
   const [status, setStatus] = useOptimistic(task.status);
-  const { t } = useT();
+  const { t, lang } = useT();
+  const title = taskTitle(lang, task.title);
   const done = status === "done";
 
   return (
@@ -42,7 +44,7 @@ export default function TaskRow({
             // Done tasks disappear from the list, so offer a way back.
             if (next === "done") {
               showToast({
-                message: t("tasks.doneToast", { name: task.title }),
+                message: t("tasks.doneToast", { name: title }),
                 action: { label: t("common.undo"), run: () => setTaskStatus(task.id, previous) },
               });
             }
@@ -54,7 +56,7 @@ export default function TaskRow({
       </button>
       <div className="title">
         {task.checkpoint ? "✅ " : ""}
-        {task.title}
+        {title}
         <div className="row small" style={{ gap: 6, marginTop: 2 }}>
           <span className="badge">{categoryLabel}</span>
           {status === "doing" && <span className="badge warn">{t("tasks.inProgress")}</span>}
@@ -85,7 +87,7 @@ export default function TaskRow({
         disabled={pending}
         title={t("common.delete")}
         onClick={() => {
-          if (confirm(t("tasks.confirmDelete", { name: task.title }))) start(() => deleteTask(task.id));
+          if (confirm(t("tasks.confirmDelete", { name: title }))) start(() => deleteTask(task.id));
         }}
       >
         ✕

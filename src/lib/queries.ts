@@ -165,11 +165,52 @@ export interface WeekRow {
 }
 
 /** The current week (Monday to Sunday): suggested and logged minutes per activity of the plan. */
+/** Timer categories without a block of their own count for the closest block. */
+const BLOCK_ALIAS: Record<string, string> = { lesen: "hoeren", grammatik: "nicos" };
+
+/**
+ * Time logged without a block (timer, vocabulary trainer) counts for the day's blocks of the same
+ * category: it fills each block up to its suggestion in plan order, and the rest goes to the last one.
+ */
+export function assignFreeTime(
+  blocks: Block[],
+  direct: Map<number, number>,
+  free: Map<string, number>,
+): Map<number, number> {
+  const out = new Map<number, number>();
+  for (const [category, minutes] of free) {
+    let left = minutes;
+    let candidates = blocks.filter((b) => b.category === category);
+    if (candidates.length === 0 && BLOCK_ALIAS[category]) candidates = blocks.filter((b) => b.category === BLOCK_ALIAS[category]);
+    candidates.forEach((b, i) => {
+      if (left <= 0) return;
+      const room = Math.max(0, b.suggested_minutes - (direct.get(b.id) ?? 0) - (out.get(b.id) ?? 0));
+      const give = i === candidates.length - 1 ? left : Math.min(room, left);
+      if (give > 0) out.set(b.id, (out.get(b.id) ?? 0) + give);
+      left -= give;
+    });
+  }
+  return out;
+}
+
+/** Minutes logged without a block on one day, by category. */
+export async function freeMinutes(date: string): Promise<Map<string, number>> {
+  const sql = await getDb();
+  const rows = await sql<{ category: string; m: number }[]>`
+    SELECT category, SUM(minutes) AS m FROM sessions WHERE date = ${date} AND block_id IS NULL GROUP BY category`;
+  return new Map(rows.map((r) => [r.category, r.m]));
+}
+
 export async function weekPlan(date: string): Promise<{ from: string; to: string; rows: WeekRow[] }> {
   const sql = await getDb();
   const from = addDays(date, 1 - isoWeekday(date));
   const to = addDays(from, 6);
-  const all = await getBlocks();
+  const [all, sessions] = await Promise.all([
+    getBlocks(),
+    sql<{ date: string; block_id: number | null; category: string; note: string; m: number }[]>`
+      SELECT date, block_id, category, note, SUM(minutes) AS m FROM sessions
+      WHERE date BETWEEN ${from} AND ${to} GROUP BY date, block_id, category, note`,
+  ]);
   const byId = new Map(all.map((b) => [b.id, b]));
   const rows = new Map<string, WeekRow>();
   const row = (b: Pick<Block, "activity" | "category">) => {
@@ -178,14 +219,26 @@ export async function weekPlan(date: string): Promise<{ from: string; to: string
     return r;
   };
   for (let i = 0; i < 7; i++) {
-    for (const b of await blocksForDate(addDays(from, i), all)) row(b).suggested += b.suggested_minutes;
-  }
-  const logged = await sql<{ block_id: number; m: number }[]>`
-    SELECT block_id, SUM(minutes) AS m FROM sessions
-    WHERE block_id IS NOT NULL AND date BETWEEN ${from} AND ${to} GROUP BY block_id`;
-  for (const l of logged) {
-    const b = byId.get(l.block_id);
-    if (b) row(b).logged += l.m;
+    const day = addDays(from, i);
+    const dayBlocks = await blocksForDate(day, all);
+    for (const b of dayBlocks) row(b).suggested += b.suggested_minutes;
+    const direct = new Map<number, number>();
+    const free = new Map<string, number>();
+    for (const l of sessions) {
+      if (l.date !== day) continue;
+      const block = l.block_id !== null ? byId.get(l.block_id) : undefined;
+      // A block that was deleted or replaced: its time still counts under the activity's name.
+      const gone = l.block_id !== null && !block ? /^Plan: (.+) #\d+$/.exec(l.note) : null;
+      if (block) {
+        direct.set(block.id, (direct.get(block.id) ?? 0) + l.m);
+        row(block).logged += l.m;
+      } else if (gone) {
+        row({ activity: gone[1], category: l.category }).logged += l.m;
+      } else {
+        free.set(l.category, (free.get(l.category) ?? 0) + l.m);
+      }
+    }
+    for (const [id, m] of assignFreeTime(dayBlocks, direct, free)) row(byId.get(id)!).logged += m;
   }
   return { from, to, rows: [...rows.values()] };
 }
@@ -266,7 +319,7 @@ export interface NicosStats {
 export async function nicosStats(settings: Record<string, string>): Promise<NicosStats> {
   const sql = await getDb();
   const total = num(settings, "nicos_total_lessons", 228);
-  const targetDate = settings.nicos_target_date || "2027-03-15";
+  const targetDate = settings.nicos_target_date || "2027-03-20";
   const d0 = today();
   // Lessons finished before the app was used count towards the total, but not towards the pace.
   const before = Math.max(0, Math.round(Number(settings.nicos_done_before) || 0));

@@ -226,6 +226,22 @@ export async function insertPlan(tx: Sql | Tx, blocks: PlanBlock[]) {
     active_until: b.until ?? null,
   }));
   if (rows.length) await tx`INSERT INTO schedule_blocks ${tx(rows)}`;
+  // Time already logged for a block moves to the new block with the same activity and category
+  // (the one active on that day if there is one), so the ticks and the week table stay as they were.
+  await tx`
+    UPDATE sessions s SET block_id = COALESCE((
+      SELECT b.id FROM schedule_blocks b
+      WHERE b.activity = substring(s.note FROM '^Plan: (.+) #[0-9]+$') AND b.category = s.category
+      ORDER BY (position(extract(isodow FROM s.date::date)::text IN b.days) > 0
+                AND (b.active_from IS NULL OR b.active_from <= s.date)
+                AND (b.active_until IS NULL OR b.active_until >= s.date)) DESC, b.sort
+      LIMIT 1), s.block_id)
+    WHERE s.block_id IS NOT NULL AND s.note ~ '^Plan: .+ #[0-9]+$'`;
+  await tx`
+    UPDATE sessions s SET note = 'Plan: ' || b.activity || ' #' || b.id
+    FROM schedule_blocks b WHERE b.id = s.block_id AND s.note ~ '^Plan: .+ #[0-9]+$'`;
+  // The old default target for Nicos Weg was a week too early for the plan (see seed.ts).
+  await tx`UPDATE settings SET value = '2027-03-20' WHERE key = 'nicos_target_date' AND value = '2027-03-15'`;
   await tx`
     INSERT INTO settings (key, value) VALUES ('plan_version', ${PLAN_VERSION})
     ON CONFLICT (key) DO UPDATE SET value = excluded.value`;
@@ -244,6 +260,10 @@ export async function applyTaskList(tx: Sql | Tx) {
     await tx`UPDATE tasks SET phase_key = ${newKey} WHERE phase_key = ${oldKey}`;
   }
   await tx`DELETE FROM phases WHERE key NOT IN ${tx(PHASES.map((p) => p.key))}`;
+  // Milestones in progress keep that state in the new list.
+  const doing = new Set(
+    (await tx<{ title: string }[]>`SELECT title FROM tasks WHERE sort < 99 AND status = 'doing'`).map((r) => r.title.toLowerCase()),
+  );
   await tx`DELETE FROM tasks WHERE sort < 99 AND status <> 'done'`;
   const kept = new Set((await tx<{ title: string }[]>`SELECT title FROM tasks`).map((r) => r.title.toLowerCase()));
   // A milestone is skipped when you already have it, or a task of the old list it replaces (e.g. already done).
@@ -261,6 +281,10 @@ export async function applyTaskList(tx: Sql | Tx) {
     })),
   );
   if (tasks.length) await tx`INSERT INTO tasks ${tx(tasks)}`;
+  const stillDoing = PHASES.flatMap((p) => p.tasks)
+    .filter((t) => [t.title, ...(t.replaces ?? [])].some((title) => doing.has(title.toLowerCase())))
+    .map((t) => t.title);
+  if (stillDoing.length) await tx`UPDATE tasks SET status = 'doing' WHERE status = 'todo' AND title IN ${tx(stillDoing)}`;
   await syncAutoTasksWith(tx);
   // The B1 exam is on 3–4 May 2027: fix the earlier default date unless it was changed by hand.
   await tx`UPDATE settings SET value = '2027-05-03' WHERE key = 'b1_exam_date' AND value = '2027-05-15'`;

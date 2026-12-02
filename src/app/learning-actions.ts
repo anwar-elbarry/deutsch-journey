@@ -256,7 +256,7 @@ export async function explainDrill(id: number): Promise<{ error?: string }> {
   if (!(await hasApiKey())) return { error: NO_KEY };
   const wrong = drill.items
     .map((item, index) => ({ ...item, index, given: (drill.answers?.[index] ?? "").trim() }))
-    .filter((it) => it.given && !isCorrect(it, it.given));
+    .filter((it) => it.given && !isCorrect(it, it.given, drill.category));
   try {
     const feedback = wrong.length ? await explainDrillAnswers({ title: drill.title, rule: drill.rule, items: wrong }) : {};
     await saveDrillFeedback(drill.id, feedback);

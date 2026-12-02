@@ -3,6 +3,7 @@ import { requirePage } from "@/lib/auth";
 import { addDays, daysBetween, formatDate, formatMinutes, today, weekday } from "@/lib/dates";
 import { studyLabel, type Lang, type T } from "@/lib/i18n";
 import { getT } from "@/lib/lang";
+import { phaseName, taskTitle } from "@/lib/plan-text";
 import { daysSinceLastReview } from "@/lib/learning";
 import { dueCards, NEW_CARDS_PER_DAY } from "@/lib/vocab";
 import {
@@ -106,7 +107,7 @@ export default async function Dashboard() {
       <div className="page-head">
         <h1>{t("dash.hello")}</h1>
         <p>
-          {weekday(d0, lang)}, {formatDate(d0, lang)} · {phase ? phase.name : t("dash.plan")}
+          {weekday(d0, lang)}, {formatDate(d0, lang)} · {phase ? phaseName(lang, phase.name) : t("dash.plan")}
         </p>
       </div>
 
@@ -222,7 +223,7 @@ export default async function Dashboard() {
             <div className="stack" style={{ marginBottom: 12 }}>
               <div className="small muted">{t("dash.nextCheckpoint")}</div>
               <div className="row between">
-                <strong>✅ {checkpoint.title}</strong>
+                <strong>✅ {taskTitle(lang, checkpoint.title)}</strong>
                 {checkpoint.due_date && <span className="badge gold">{formatDate(checkpoint.due_date, lang)}</span>}
               </div>
             </div>
@@ -230,7 +231,7 @@ export default async function Dashboard() {
           {phase && (
             <div style={{ marginBottom: 12 }}>
               <div className="row between small">
-                <span>{phase.name}</span>
+                <span>{phaseName(lang, phase.name)}</span>
                 <span className="muted">
                   {phase.done}/{phase.total}
                 </span>
@@ -246,7 +247,7 @@ export default async function Dashboard() {
           ) : (
             dueSoon.map((task) => (
               <div key={task.id} className="row between small" style={{ padding: "4px 0" }}>
-                <span>{task.title}</span>
+                <span>{taskTitle(lang, task.title)}</span>
                 {task.due_date && (
                   <span className={`badge ${task.due_date < d0 ? "bad" : ""}`}>{formatDate(task.due_date, lang)}</span>
                 )}

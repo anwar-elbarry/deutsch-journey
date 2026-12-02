@@ -15,8 +15,8 @@ const DrillSchema = z.object({
   rule: z.string().describe("The rule being practised, explained in 2-4 short sentences with one example."),
   items: z.array(
     z.object({
-      sentence: z.string().describe("A German sentence with exactly one gap written as ___ (three underscores)."),
-      hint: z.string().describe("What to put in the gap, e.g. the base form in brackets: '(gehen, Perfekt)' or '(der/die/das)'."),
+      sentence: z.string().describe("A German sentence with exactly one gap written as ___ (three underscores), not at the very start."),
+      hint: z.string().describe("What to put in the gap, e.g. the base form in brackets: '(gehen, Partizip II)' or '(der/die/das)'."),
       answer: z.string().describe("The exact text that fills the gap."),
       alternatives: z.array(z.string()).describe("Other answers that are equally correct. Usually empty."),
       explanation: z.string().describe("One sentence saying why this answer is right."),
@@ -41,6 +41,8 @@ export async function generateDrill(
     `Write exactly ${DRILL_SIZE} items. Use everyday vocabulary at the learner's level, with some sentences about work, training and electrical tools.`,
     "Each sentence has exactly one gap, written as ___. With the hint, only one answer may be correct; list any other fully correct answer in alternatives.",
     "The answer is only the text for the gap, without the rest of the sentence and without final punctuation.",
+    "For two-part verb forms (Perfekt, Futur, Passiv, modal or separable verbs) either gap only one part and write the other part in the sentence, or use a subordinate clause where both parts stand together at the end. The hint must say which part is missing.",
+    "Never put the gap at the very start of the sentence.",
     "For word order, put the words in mixed order in the hint and make the gap the part of the sentence to be ordered.",
     "Go from easier to harder. Do not repeat the same sentence pattern more than twice.",
     "The title is in German. The rule and the explanations follow the language rule above.",
@@ -53,7 +55,11 @@ export async function generateDrill(
   }
 
   const drill = await generateStructured({ schema: DrillSchema, name: "german_drill", system, user: lines.join("\n") });
-  const items = drill.items.filter((i) => i.sentence.includes("___") && i.answer.trim()).slice(0, DRILL_SIZE);
+  // Exactly one gap: the page shows one input per sentence, so a second gap could never be graded.
+  const items = drill.items
+    .map((i) => ({ ...i, sentence: i.sentence.replace(/_{3,}/g, "___") }))
+    .filter((i) => i.sentence.split("___").length === 2 && i.answer.trim())
+    .slice(0, DRILL_SIZE);
   if (items.length < 3) throw new AiError("The model returned too few usable exercises. Try again.");
   return { title: drill.title, rule: drill.rule, items };
 }
@@ -171,7 +177,7 @@ export async function generateWeeklyReview(stats: WeekStats, currentPhase: strin
   const system = [
     "You are a direct, supportive study coach reviewing one week of a German learner's data.",
     ...learnerLines(profile),
-    "The plan: about 5 hours of German on weekdays, Saturday for review, Sunday for rest; finish the DW course Nicos Weg (A1 to B1) on time; B1 exam first, then B2; then apply for an Ausbildung.",
+    "The plan: about 4.5–5 h of German Monday to Saturday (speaking partner Tue/Thu/Sat; from March a full mock exam on Saturdays) and a light Sunday (45 min of easy input + vocabulary reviews), about 28–30 h a week; finish the DW course Nicos Weg (A1 to B1) by about 20 March 2027; B1 exam first, then B2; then apply for an Ausbildung.",
     "Base every statement on the numbers given. Do not invent facts. If the week has almost no data, say so and give starter actions.",
     "Be honest about shortfalls without being harsh. No generic motivation phrases.",
     "Give exactly 3 actions for next week. Each must be specific and checkable, e.g. 'Do 3 Nicos Weg lessons a day until Friday' or 'Do one case drill (Akkusativ/Dativ) on Monday, Wednesday and Friday'.",

@@ -27,10 +27,11 @@ export interface PhaseSeed {
 }
 
 /** Bump when PHASES changes: the Tasks page then offers to update the task list. */
-export const TASKS_VERSION = "3";
+export const TASKS_VERSION = "4";
 
 // Phases follow the weekly plan: Dec–Feb A1 → A2, March to the B1 exam on 3–4 May 2027,
-// B2 until the exam on 7–8 July 2027, then applications. Nicos Weg dates assume 15 lessons a week.
+// B2 until the exam on 7–8 July 2027, then applications. Nicos Weg dates follow the weekly plan from 1 Dec:
+// 15 lessons a week until February, then 2 a day (Mon–Sat) → lesson 76 on 5 Jan, 152 on 9 Feb, 228 on 20 Mar.
 export const PHASES: PhaseSeed[] = [
   {
     key: "ph1",
@@ -41,11 +42,11 @@ export const PHASES: PhaseSeed[] = [
       { title: "Set up the daily routine in the app: vocabulary every morning, new words every evening", category: "german", due: "2026-12-06", replaces: ["Install Anki and start the daily routine"], auto: "routine" },
       { title: "Get a grammar book (Menschen / Schritte international A1–A2)", category: "german", due: "2026-12-13", replaces: ["Get a grammar book (Menschen / Schritte international A1)"] },
       { title: "Find 2–3 regular speaking partners (Discord, Tandem / HelloTalk) who agree to correct you", category: "german", due: "2026-12-20" },
-      { title: "Nicos Weg A1 finished", category: "german", due: "2026-12-31", replaces: ["Nicos Weg A1 finished + DW A1 placement test"], auto: "nicos_a1" },
-      { title: "DW A1 placement test", category: "german", due: "2027-01-03", checkpoint: true, replaces: ["Nicos Weg A1 finished + DW A1 placement test"] },
+      { title: "Nicos Weg A1 finished", category: "german", due: "2027-01-05", replaces: ["Nicos Weg A1 finished + DW A1 placement test"], auto: "nicos_a1" },
+      { title: "DW A1 placement test", category: "german", due: "2027-01-07", checkpoint: true, replaces: ["Nicos Weg A1 finished + DW A1 placement test"] },
       { title: "Contact 5–10 electricians about a Praktikum (May–June)", category: "electrical", due: "2027-01-31" },
-      { title: "Nicos Weg A2 finished", category: "german", due: "2027-02-07", replaces: ["Nicos Weg A2 finished + DW A2 placement test"], auto: "nicos_a2" },
-      { title: "DW A2 placement test", category: "german", due: "2027-02-10", checkpoint: true, replaces: ["Nicos Weg A2 finished + DW A2 placement test"] },
+      { title: "Nicos Weg A2 finished", category: "german", due: "2027-02-09", replaces: ["Nicos Weg A2 finished + DW A2 placement test"], auto: "nicos_a2" },
+      { title: "DW A2 placement test", category: "german", due: "2027-02-11", checkpoint: true, replaces: ["Nicos Weg A2 finished + DW A2 placement test"] },
       { title: "Book the Goethe B1 exam (3–4 May 2027)", category: "german", due: "2027-02-15", replaces: ["Book the B1 exam (Goethe / telc) for end of April or May"] },
     ],
   },
@@ -56,7 +57,7 @@ export const PHASES: PhaseSeed[] = [
     end: "2027-05-04",
     tasks: [
       { title: "First full B1 mock under time (note the score of each module)", category: "german", due: "2027-03-06", auto: "first_mock" },
-      { title: "Nicos Weg B1 finished", category: "german", due: "2027-03-14", checkpoint: true, auto: "nicos_b1" },
+      { title: "Nicos Weg B1 finished", category: "german", due: "2027-03-20", checkpoint: true, auto: "nicos_b1" },
       { title: "Confirm the Praktikum dates", category: "electrical", due: "2027-03-31" },
       { title: "Full B1 mock passed comfortably (≥ 70 in every module)", category: "german", due: "2027-04-24", checkpoint: true, replaces: ["Full B1 practice test passed comfortably"] },
       { title: "Take the Goethe B1 exam (3–4 May 2027)", category: "german", due: "2027-05-04", checkpoint: true, replaces: ["Take the B1 exam (Goethe, 3–4 May 2027)"] },
@@ -154,7 +155,7 @@ export const STUDY_CATEGORIES = [
 export type StudyCategory = (typeof STUDY_CATEGORIES)[number]["key"];
 
 /**
- * The default weekly plan, from the research report "Best way to learn a language" (about 27 h a week).
+ * The default weekly plan, from the research report "Best way to learn a language" (about 28–30 h a week).
  * `days` lists ISO weekdays (1 = Monday … 7 = Sunday). `from` / `until` limit a block to one phase of the plan:
  * Dec–Feb (A1 → A2), Mar–early May (B1 exam preparation), then B2 with mocks from June for the July B2 exam.
  * Six full days and a light Sunday.
@@ -170,12 +171,12 @@ export interface PlanBlock {
   until: string | null;
 }
 
-export const PLAN_VERSION = "6";
+export const PLAN_VERSION = "7";
 
 const P1_END = "2027-02-28"; // A1 → A2
 const P2_START = "2027-03-01"; // B1 exam preparation
-const NICOS_END = "2027-03-14"; // 15 lessons a week finishes A1–B1 around mid-March
-const B2_GRAMMAR_START = "2027-03-15";
+const NICOS_END = "2027-03-20"; // 15 lessons a week, then 2 a day from March: lesson 228 on 20 March
+const B2_GRAMMAR_START = "2027-03-22";
 const P2_END = "2027-05-04"; // Goethe B1 exam session 3–4 May 2027
 const P3_START = "2027-05-05"; // B2
 const P3_MOCKS_BEFORE = "2027-05-31";
@@ -190,7 +191,7 @@ export const PLAN_BLOCKS: PlanBlock[] = [
   // every phase
   { minutes: 20, activity: "Vokabeln (Wiederholung)", detail: "Due cards in both directions, first thing in the morning.", category: "anki", days: EVERY_DAY, from: null, until: null },
 
-  // Phase 1: December – February (A1 → A2), about 27 h a week
+  // Phase 1: December – February (A1 → A2), about 29 h a week
   // 15 lessons a week: 3 on Mon/Wed/Fri, 2 on Tue/Thu/Sat (about 35 min per lesson with exercises)
   { minutes: 105, activity: "Nicos Weg + Grammatik", detail: "3 lessons (finish every exercise, aim ≥ 80%), then the rule and mixed exercises.", category: "nicos", days: "135", from: null, until: P1_END },
   { minutes: 70, activity: "Nicos Weg + Grammatik", detail: "2 lessons (finish every exercise, aim ≥ 80%), then the rule and mixed exercises.", category: "nicos", days: "246", from: null, until: P1_END },
@@ -200,19 +201,19 @@ export const PLAN_BLOCKS: PlanBlock[] = [
   { minutes: 40, activity: "Sprechen (Shadowing + 4/3/2)", detail: "Shadow easy audio 10–15 min, then record a 4/3/2 talk and check it later.", category: "sprechen", days: "135", from: null, until: P1_END },
   { minutes: 20, activity: "Vokabeln (neue Wörter)", detail: "15–20 new words in the evening, before sleep.", category: "anki", days: MON_SAT, from: null, until: P1_END },
 
-  // Phase 2: March – 4 May (B1 exam preparation), about 27–28 h a week
+  // Phase 2: March – 4 May (B1 exam preparation), about 28–30 h a week
   { minutes: 70, activity: "Nicos Weg + Grammatik", detail: "Last B1 lessons (2 a day) until the course is finished.", category: "nicos", days: MON_SAT, from: P2_START, until: NICOS_END },
-  { minutes: 40, activity: "Grammatik (B2)", detail: "Start B2 grammar now: passive, Konjunktiv II, relative clauses. Keeps you moving while you do B1 mocks.", category: "grammatik", days: MON_SAT, from: B2_GRAMMAR_START, until: P2_END },
+  { minutes: 40, activity: "Grammatik (B1 → B2)", detail: "Consolidate B1 grammar (Passiv, Konjunktiv II, Relativsätze), then start B2: Passiv mit Modalverben, Konjunktiv I (indirekte Rede), Nominalisierung, zweiteilige Konnektoren (je … desto, sowohl … als auch).", category: "grammatik", days: MON_SAT, from: B2_GRAMMAR_START, until: P2_END },
   { minutes: 45, activity: "Schreiben", detail: "Goethe B1 writing tasks under time → AI error list → rewrite.", category: "schreiben", days: MON_FRI, from: P2_START, until: P2_END },
   { minutes: 85, activity: "Hören & Lesen", detail: "B1 level: podcasts, news in easy German, graded readers.", category: "hoeren", days: MON_FRI, from: P2_START, until: P2_END },
   { minutes: 60, activity: "Sprechen mit Partner", detail: "B1 speaking exam practice with a partner: plan something together, present a topic, answer questions. Record it.", category: "sprechen", days: "246", from: P2_START, until: P2_END },
   { minutes: 40, activity: "Sprechen (Shadowing + 4/3/2)", detail: "Shadowing, then a recorded 4/3/2 talk on an exam topic.", category: "sprechen", days: "135", from: P2_START, until: P2_END },
   { minutes: 60, activity: "Prüfungstraining", detail: "Goethe Modellsatz Lesen or Hören under time. Note your score (aim ≥ 70).", category: "pruefung", days: "3", from: B2_GRAMMAR_START, until: P2_END },
-  { minutes: 150, activity: "Prüfungstraining", detail: "Full timed mock: Lesen + Hören + Schreiben. Replaces today's writing and input.", category: "pruefung", days: "6", from: P2_START, until: P2_END },
+  { minutes: 165, activity: "Prüfungstraining", detail: "Full timed Goethe B1 mock: Lesen (65 min) + Hören (40 min) + Schreiben (60 min). Replaces today's writing and input.", category: "pruefung", days: "6", from: P2_START, until: P2_END },
   { minutes: 20, activity: "Vokabeln (neue Wörter)", detail: "15–20 new words in the evening, before sleep.", category: "anki", days: MON_SAT, from: P2_START, until: P2_END },
 
   // Phase 3: from 5 May (B2), about 27–28 h a week
-  { minutes: 30, activity: "Grammatik (B2)", detail: "Passive, Konjunktiv II, relative clauses, connectors — rule + exercises.", category: "grammatik", days: MON_SAT, from: P3_START, until: null },
+  { minutes: 30, activity: "Grammatik (B2)", detail: "Passiv mit Modalverben / Zustandspassiv, Konjunktiv I + Konjunktiv II der Vergangenheit, Relativsätze mit Präposition / was / wo(r)-, Nominalisierung, Partizipialattribute, Konnektoren — rule + exercises.", category: "grammatik", days: MON_SAT, from: P3_START, until: null },
   { minutes: 45, activity: "Schreiben", detail: "B2 texts (opinion, formal letter) under time → AI error list → rewrite.", category: "schreiben", days: MON_FRI, from: P3_START, until: null },
   { minutes: 45, activity: "Schreiben", detail: "B2 texts (opinion, formal letter) under time → AI error list → rewrite.", category: "schreiben", days: "6", from: P3_START, until: P3_MOCKS_BEFORE },
   { minutes: 95, activity: "Hören & Lesen", detail: "Native content: podcasts, news, YouTube, articles about work and technology.", category: "hoeren", days: MON_FRI, from: P3_START, until: null },
@@ -220,14 +221,14 @@ export const PLAN_BLOCKS: PlanBlock[] = [
   { minutes: 60, activity: "Sprechen mit Partner", detail: "B2 discussions with a partner (give and defend an opinion). Record it and correct the transcript with the AI.", category: "sprechen", days: "246", from: P3_START, until: null },
   { minutes: 40, activity: "Sprechen (Shadowing + 4/3/2)", detail: "Shadowing, then a recorded 4/3/2 talk.", category: "sprechen", days: "135", from: P3_START, until: null },
   { minutes: 180, activity: "Prüfungstraining", detail: "Full Goethe B2 Modellsatz under time. Replaces today's writing and input.", category: "pruefung", days: "6", from: P3_MOCKS, until: null },
-  { minutes: 60, activity: "Prüfungstraining", detail: "One B2 module under time (Lesen, Hören or Schreiben). Note the score; aim ≥ 70 before booking on 24 May.", category: "pruefung", days: "3", from: "2027-05-17", until: B2_EXAM },
+  { minutes: 60, activity: "Prüfungstraining", detail: "One B2 module under time (Lesen, Hören or Schreiben). Note the score; aim ≥ 70 before booking on 24 May.", category: "pruefung", days: "3", from: P3_START, until: B2_EXAM },
   { minutes: 15, activity: "Vokabeln (neue Wörter)", detail: "15 new words in the evening, before sleep.", category: "anki", days: MON_SAT, from: P3_START, until: null },
 
   // After the B2 exam: Einstellungstest preparation (the tests check maths, logic and basic electricity)
   { minutes: 30, activity: "Mathe / Elektro (Einstellungstest)", detail: "Fractions, %, rule of three, Ohm's law, logic series. One topic a day, then timed questions.", category: "mathe", days: MON_FRI, from: AFTER_B2, until: null },
 
   // Sunday: light day
-  { minutes: 45, activity: "Leichter Input", detail: "Something easy and fun in German. Rest day.", category: "hoeren", days: "7", from: null, until: null },
+  { minutes: 45, activity: "Leichter Input", detail: "Something easy and fun in German. Light day.", category: "hoeren", days: "7", from: null, until: null },
 ];
 
 export const DEFAULT_SETTINGS: Record<string, string> = {
@@ -238,7 +239,7 @@ export const DEFAULT_SETTINGS: Record<string, string> = {
   streak_min_minutes: "60",
   nicos_total_lessons: "228",
   nicos_done_before: "0",
-  nicos_target_date: "2027-03-15",
+  nicos_target_date: "2027-03-20",
   current_level: "A1",
   explanation_language: "English",
   ui_language: "de",

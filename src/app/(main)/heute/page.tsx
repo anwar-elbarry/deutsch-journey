@@ -5,7 +5,9 @@ import { sessionNote, studyLabel, taskCategoryLabel } from "@/lib/i18n";
 import { getT } from "@/lib/lang";
 import { autoHint } from "@/lib/auto-hint";
 import {
+  assignFreeTime,
   blockMinutes,
+  freeMinutes,
   blocksForDate,
   getSettings,
   minutesByDay,
@@ -28,10 +30,11 @@ export default async function TodayPage() {
   const d0 = today();
   const settings = await getSettings();
   const goal = num(settings, "daily_goal_minutes", 300);
-  const [blocks, week, logged, sessions, todayByDay, weekTasks] = await Promise.all([
+  const [blocks, week, logged, free, sessions, todayByDay, weekTasks] = await Promise.all([
     blocksForDate(d0),
     weekPlan(d0),
     blockMinutes(d0),
+    freeMinutes(d0),
     sessionsForDate(d0),
     minutesByDay(d0, d0, true),
     // Open tasks due in the next 7 days, overdue ones included.
@@ -41,10 +44,13 @@ export default async function TodayPage() {
   const weekSuggested = week.rows.reduce((s, r) => s + r.suggested, 0);
   const weekLogged = week.rows.reduce((s, r) => s + r.logged, 0);
   const newPlanAvailable = settings.plan_version !== PLAN_VERSION;
-  const done = blocks.filter((b) => (logged.get(b.id) ?? 0) > 0).length;
+  // Time from the timer and the vocabulary trainer counts for the block of the same category.
+  const fromTimer = assignFreeTime(blocks, logged, free);
+  const total = (id: number) => (logged.get(id) ?? 0) + (fromTimer.get(id) ?? 0);
+  const done = blocks.filter((b) => total(b.id) > 0).length;
   const germanMin = todayByDay.get(d0) ?? 0;
   const suggestedTotal = blocks.reduce((sum, b) => sum + b.suggested_minutes, 0);
-  const loggedTotal = blocks.reduce((sum, b) => sum + (logged.get(b.id) ?? 0), 0);
+  const loggedTotal = blocks.reduce((sum, b) => sum + total(b.id), 0);
   const pct = suggestedTotal ? Math.min(100, Math.round((loggedTotal / suggestedTotal) * 100)) : 0;
   const categories = STUDY_CATEGORIES.map((c) => ({ key: c.key as string, label: studyLabel(lang, c.key, c.label) }));
   const catLabel = (k: string) => categories.find((c) => c.key === k)?.label ?? k;
@@ -82,7 +88,14 @@ export default async function TodayPage() {
             <span style={{ width: `${pct}%` }} />
           </div>
           {blocks.map((b) => (
-            <BlockRow key={b.id} block={b} logged={logged.get(b.id) ?? 0} date={d0} categories={categories} />
+            <BlockRow
+              key={b.id}
+              block={b}
+              logged={logged.get(b.id) ?? 0}
+              fromTimer={fromTimer.get(b.id) ?? 0}
+              date={d0}
+              categories={categories}
+            />
           ))}
           <details className="mt">
             <summary className="small muted" style={{ cursor: "pointer" }}>
