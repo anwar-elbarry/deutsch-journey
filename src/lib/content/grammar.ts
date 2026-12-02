@@ -10,7 +10,7 @@ export type Question =
   /** Choose one option. */
   | { id: string; type: "choice"; q: string; options: string[]; answer: string; why: string }
   /** Put the words in order. `prefix` is shown before the words (e.g. the main clause). */
-  | { id: string; type: "order"; prefix?: string; words: string[]; answers: string[]; why: string };
+  | { id: string; type: "order"; prefix?: string; words: string[]; answers: string[]; why: string; end?: "." | "?" | "!" };
 
 export interface GrammarRule {
   id: string;
@@ -65,7 +65,7 @@ export const GRAMMAR: GrammarRule[] = [
       { id: "7", type: "choice", q: "Ich habe ein Auto. ___ Auto ist rot.", options: ["Der", "Die", "Das"], answer: "Das", why: "das Auto: the second time you use the definite article." },
       { id: "8", type: "choice", q: "Wie heißt ___ Lehrerin?", options: ["der", "die", "das"], answer: "die", why: "-in makes the feminine form: die Lehrerin." },
       { id: "9", type: "gap", q: "Das ist ___ Buch. (ein / eine)", answers: ["ein"], why: "das Buch → ein Buch." },
-      { id: "10", type: "order", words: ["neu", "Tisch", "ist", "Der"], answers: ["Der Tisch ist neu"], why: "Subject (der Tisch) – verb (ist) – the rest." },
+      { id: "10", type: "order", words: ["neu", "Tisch", "ist", "Der"], answers: ["Der Tisch ist neu", "Neu ist der Tisch"], why: "Subject (der Tisch) – verb (ist) – the rest." },
     ],
   },
   {
@@ -102,10 +102,10 @@ export const GRAMMAR: GrammarRule[] = [
       { id: "4", type: "gap", q: "Ihr ___ aus Marokko. (kommen)", answers: ["kommt"], why: "ihr → -t: ihr kommt." },
       { id: "5", type: "choice", q: "Ich ___ 21 Jahre alt.", options: ["bin", "bist", "ist"], answer: "bin", why: "sein: ich bin." },
       { id: "6", type: "choice", q: "___ du Geschwister?", options: ["Hast", "Habt", "Haben"], answer: "Hast", why: "haben: du hast." },
-      { id: "7", type: "gap", q: "Sie (she) ___ Anna. (heißen)", answers: ["heißt"], why: "Stem ends in ß, so only -t is added: sie heißt." },
+      { id: "7", type: "gap", q: "Sie (she) ___ Anna. (heißen)", answers: ["heißt"], why: "sie → -t: sie heißt. (With du too, only -t is added after ß: du heißt.)" },
       { id: "8", type: "choice", q: "Er ___ nach Berlin.", options: ["fährt", "fahrt", "fahrst"], answer: "fährt", why: "fahren changes a → ä with du and er: er fährt." },
       { id: "9", type: "gap", q: "Ihr ___ sehr nett. (sein)", answers: ["seid"], why: "sein: ihr seid." },
-      { id: "10", type: "order", words: ["du", "wohnst", "Wo"], answers: ["Wo wohnst du"], why: "W-question: question word – verb – subject." },
+      { id: "10", type: "order", words: ["du", "wohnst", "Wo"], end: "?", answers: ["Wo wohnst du"], why: "W-question: question word – verb – subject." },
     ],
   },
   {
@@ -134,11 +134,11 @@ export const GRAMMAR: GrammarRule[] = [
     ],
     questions: [
       { id: "1", type: "order", words: ["ich", "Heute", "arbeite"], answers: ["Heute arbeite ich", "Ich arbeite heute"], why: "The verb stays in position 2; after 'Heute' the subject follows the verb." },
-      { id: "2", type: "order", words: ["gern", "du", "Spielst", "Fußball"], answers: ["Spielst du gern Fußball"], why: "Yes/no question: the verb comes first." },
+      { id: "2", type: "order", words: ["gern", "du", "Spielst", "Fußball"], end: "?", answers: ["Spielst du gern Fußball", "Spielst du Fußball gern"], why: "Yes/no question: the verb comes first." },
       { id: "3", type: "choice", q: "Morgen ___ nach Berlin.", options: ["ich fahre", "fahre ich"], answer: "fahre ich", why: "Morgen is position 1, so the verb comes next, then the subject." },
-      { id: "4", type: "order", words: ["Ali", "wohnt", "Wo"], answers: ["Wo wohnt Ali"], why: "W-question: question word – verb – subject." },
+      { id: "4", type: "order", words: ["Ali", "wohnt", "Wo"], end: "?", answers: ["Wo wohnt Ali"], why: "W-question: question word – verb – subject." },
       { id: "5", type: "choice", q: "Am Wochenende ___ Freunde.", options: ["ich treffe", "treffe ich"], answer: "treffe ich", why: "Time first → verb second → subject third." },
-      { id: "6", type: "order", words: ["jeden Tag", "Deutsch", "Sara", "lernt"], answers: ["Sara lernt jeden Tag Deutsch", "Jeden Tag lernt Sara Deutsch"], why: "Either the subject or the time comes first; the verb is always second." },
+      { id: "6", type: "order", words: ["jeden Tag", "Deutsch", "Sara", "lernt"], answers: ["Sara lernt jeden Tag Deutsch", "Jeden Tag lernt Sara Deutsch", "Deutsch lernt Sara jeden Tag"], why: "Usually the subject or the time comes first (another part is possible for emphasis); the verb is always second." },
       { id: "7", type: "choice", q: "Which is a correct yes/no question?", options: ["Kommst du aus Marokko?", "Du aus Marokko kommst?", "Kommst aus Marokko du?"], answer: "Kommst du aus Marokko?", why: "Verb first, then the subject, then the rest." },
       { id: "8", type: "gap", q: "In Rabat ___ meine Familie. (wohnen)", answers: ["wohnt"], why: "'In Rabat' is position 1; the verb comes next and agrees with 'meine Familie' (sie → wohnt)." },
       { id: "9", type: "order", words: ["beginnt", "um 8 Uhr", "der Kurs"], answers: ["Der Kurs beginnt um 8 Uhr", "Um 8 Uhr beginnt der Kurs"], why: "The verb 'beginnt' is always in position 2." },
@@ -155,7 +155,7 @@ export const GRAMMAR: GrammarRule[] = [
       "kein replaces ein (or no article) before a noun: Ich habe ein Auto → Ich habe kein Auto.",
       "kein takes the endings of ein (kein, keine, keinen …) and also has a plural: keine Kinder.",
       "nicht negates everything else: verbs, adjectives, places and times, and nouns with der/die/das or mein.",
-      "Whole sentence: nicht goes to the end, but BEFORE a second verb part (infinitive, Partizip, separable prefix): Ich kann heute nicht kommen. Ich rufe dich nicht an.",
+      "Whole sentence: nicht goes to the end, but BEFORE a second verb part (infinitive, Partizip, separable prefix) and before a place or direction, an adjective after sein, or a preposition phrase that belongs to the verb: Ich kann heute nicht kommen. Ich rufe dich nicht an. Ich fahre nicht nach Berlin.",
       "One part only: nicht goes just before that word: nicht teuer, nicht in Berlin, nicht heute (sondern morgen).",
     ],
     table: {
@@ -223,7 +223,7 @@ export const GRAMMAR: GrammarRule[] = [
       { id: "7", type: "choice", q: "Ich suche ___ Schlüssel.", options: ["der", "den", "dem"], answer: "den", why: "der Schlüssel as object → den." },
       { id: "8", type: "gap", q: "Er trinkt ___ Kaffee. (ein)", answers: ["einen"], why: "der Kaffee as object → einen." },
       { id: "9", type: "choice", q: "Kennst du ___ Lehrer?", options: ["der", "den"], answer: "den", why: "der Lehrer as object → den." },
-      { id: "10", type: "order", words: ["Hund", "habe", "einen", "Ich"], answers: ["Ich habe einen Hund"], why: "der Hund as object → einen Hund." },
+      { id: "10", type: "order", words: ["Hund", "habe", "einen", "Ich"], answers: ["Ich habe einen Hund", "Einen Hund habe ich"], why: "der Hund as object → einen Hund." },
     ],
   },
   {
@@ -256,11 +256,11 @@ export const GRAMMAR: GrammarRule[] = [
       { id: "1", type: "gap", q: "Ich ___ gut kochen. (können)", answers: ["kann"], why: "ich kann (no ending)." },
       { id: "2", type: "gap", q: "Du ___ heute arbeiten. (müssen)", answers: ["musst"], why: "du musst." },
       { id: "3", type: "choice", q: "Er ___ Deutsch lernen.", options: ["will", "wollt", "willt"], answer: "will", why: "er will (same as ich will)." },
-      { id: "4", type: "order", words: ["schwimmen", "nicht", "kann", "Ich"], answers: ["Ich kann nicht schwimmen"], why: "Modal verb in position 2, infinitive at the end." },
+      { id: "4", type: "order", words: ["schwimmen", "nicht", "kann", "Ich"], answers: ["Ich kann nicht schwimmen", "Schwimmen kann ich nicht"], why: "Modal verb in position 2, infinitive at the end." },
       { id: "5", type: "choice", q: "Hier ___ man nicht rauchen.", options: ["darf", "dürft", "darfst"], answer: "darf", why: "man → like er: man darf." },
       { id: "6", type: "gap", q: "___ du einen Tee? (möchten)", answers: ["möchtest"], why: "du möchtest." },
       { id: "7", type: "choice", q: "Wir müssen morgen ___.", options: ["arbeiten", "arbeitet", "arbeite"], answer: "arbeiten", why: "The main verb stays in the infinitive at the end." },
-      { id: "8", type: "order", words: ["helfen", "mir", "du", "Kannst"], answers: ["Kannst du mir helfen"], why: "Question: modal verb first, infinitive at the end." },
+      { id: "8", type: "order", words: ["helfen", "mir", "du", "Kannst"], end: "?", answers: ["Kannst du mir helfen"], why: "Question: modal verb first, infinitive at the end." },
       { id: "9", type: "gap", q: "Ihr ___ mehr lernen. (sollen)", answers: ["sollt"], why: "ihr sollt." },
       { id: "10", type: "choice", q: "Which is correct?", options: ["Ich muss gehe jetzt.", "Ich muss jetzt gehen.", "Ich jetzt muss gehen."], answer: "Ich muss jetzt gehen.", why: "muss in position 2, gehen (infinitive) at the end." },
     ],
@@ -297,7 +297,7 @@ export const GRAMMAR: GrammarRule[] = [
       { id: "3", type: "choice", q: "Wir ___ am Samstag ein.", options: ["kaufen", "einkaufen", "kauft"], answer: "kaufen", why: "einkaufen: wir kaufen … ein." },
       { id: "4", type: "gap", q: "Wann stehst du ___? (aufstehen)", answers: ["auf"], why: "In a question too, the prefix goes to the end." },
       { id: "5", type: "choice", q: "Ich muss morgen früh ___.", options: ["aufstehen", "stehe auf", "auf stehen"], answer: "aufstehen", why: "With a modal verb the separable verb stays together at the end." },
-      { id: "6", type: "order", words: ["an", "bitte", "mich", "Ruf"], answers: ["Ruf mich bitte an"], why: "Imperative of anrufen: Ruf … an." },
+      { id: "6", type: "order", words: ["an", "bitte", "mich", "Ruf"], end: "!", answers: ["Ruf mich bitte an", "Bitte ruf mich an"], why: "Imperative of anrufen: Ruf … an." },
       { id: "7", type: "gap", q: "Er sieht jeden Abend ___. (fernsehen)", answers: ["fern"], why: "fernsehen: er sieht … fern." },
       { id: "8", type: "choice", q: "Der Zug kommt um 10 Uhr ___.", options: ["an", "mit", "auf"], answer: "an", why: "ankommen = to arrive." },
       { id: "9", type: "choice", q: "Kommst du ___? Wir gehen ins Kino.", options: ["mit", "an", "ein"], answer: "mit", why: "mitkommen = to come along." },
@@ -316,7 +316,7 @@ export const GRAMMAR: GrammarRule[] = [
       "The dative is the indirect object: to whom / for whom. Ich gebe dem Kind ein Buch.",
       "It always follows mit, nach, bei, seit, von, zu, aus, gegenüber.",
       "Verbs with dative: helfen, danken, gefallen, gehören, antworten.",
-      "Articles: dem (masculine and neuter), der (feminine), den + -n on the noun (plural).",
+      "Articles: dem (masculine and neuter), der (feminine), den + -n on the noun (plural; not if the plural already ends in -n or -s: den Frauen, den Autos).",
     ],
     table: {
       head: ["", "Nominativ", "Dativ"],
@@ -342,7 +342,7 @@ export const GRAMMAR: GrammarRule[] = [
       { id: "7", type: "choice", q: "Ich komme aus ___ Türkei.", options: ["die", "der", "dem"], answer: "der", why: "aus + dative; die Türkei → der Türkei." },
       { id: "8", type: "gap", q: "Ich danke ___. (du)", answers: ["dir"], why: "danken + dative; du → dir." },
       { id: "9", type: "choice", q: "Wir spielen mit ___ Kindern.", options: ["die", "den", "dem"], answer: "den", why: "Dative plural: den Kindern." },
-      { id: "10", type: "order", words: ["dem Lehrer", "gebe", "das Heft", "Ich"], answers: ["Ich gebe dem Lehrer das Heft"], why: "Dative (to whom) before the accusative noun (what)." },
+      { id: "10", type: "order", words: ["dem Lehrer", "gebe", "das Heft", "Ich"], answers: ["Ich gebe dem Lehrer das Heft", "Ich gebe das Heft dem Lehrer", "Dem Lehrer gebe ich das Heft", "Das Heft gebe ich dem Lehrer"], why: "Usually the dative (to whom) comes before the accusative (what), but other orders are possible." },
     ],
   },
   {
@@ -354,7 +354,7 @@ export const GRAMMAR: GrammarRule[] = [
     summary: [
       "The Perfekt is the normal past tense when speaking: haben or sein (position 2) + Partizip II (end).",
       "Most verbs use haben. sein is for movement from A to B (gehen, fahren, kommen), change of state (aufstehen, einschlafen), and sein, bleiben.",
-      "Regular verbs: ge…t (gemacht). Irregular verbs: ge…en (geschrieben). Verbs on -ieren have no ge- (studiert).",
+      "Regular verbs: ge…t (gemacht). Irregular verbs: ge…en (geschrieben). Separable verbs put ge- after the prefix (aufgestanden). No ge- for verbs on -ieren (studiert) or with be-, ver-, er-, ent-, emp-, zer- (besucht, verstanden).",
     ],
     table: {
       head: ["Infinitiv", "Hilfsverb", "Partizip II"],
@@ -380,7 +380,7 @@ export const GRAMMAR: GrammarRule[] = [
       { id: "6", type: "gap", q: "Ich habe in Rabat ___. (studieren)", answers: ["studiert"], why: "Verbs on -ieren have no ge-: studiert." },
       { id: "7", type: "choice", q: "Wann ___ ihr angekommen?", options: ["habt", "seid"], answer: "seid", why: "ankommen is movement → sein; ihr seid." },
       { id: "8", type: "gap", q: "Was hast du am Wochenende ___? (machen)", answers: ["gemacht"], why: "Regular verb: ge-mach-t." },
-      { id: "9", type: "order", words: ["gelernt", "habe", "Deutsch", "gestern", "Ich"], answers: ["Ich habe gestern Deutsch gelernt", "Gestern habe ich Deutsch gelernt"], why: "haben in position 2, Partizip II at the end." },
+      { id: "9", type: "order", words: ["gelernt", "habe", "Deutsch", "gestern", "Ich"], answers: ["Ich habe gestern Deutsch gelernt", "Gestern habe ich Deutsch gelernt", "Deutsch habe ich gestern gelernt"], why: "haben in position 2, Partizip II at the end." },
       { id: "10", type: "choice", q: "Sie ___ zwei Wochen in Spanien geblieben.", options: ["hat", "ist"], answer: "ist", why: "bleiben always takes sein." },
     ],
   },
@@ -414,7 +414,7 @@ export const GRAMMAR: GrammarRule[] = [
       { id: "3", type: "gap", q: "Das Handy liegt auf ___ Tisch. (der)", answers: ["dem"], why: "liegen = position → dative: dem Tisch." },
       { id: "4", type: "gap", q: "Ich lege das Handy auf ___ Tisch. (der)", answers: ["den"], why: "legen = movement → accusative: den Tisch." },
       { id: "5", type: "choice", q: "Die Katze sitzt unter ___ Bett.", options: ["das", "dem"], answer: "dem", why: "sitzen = position → dative: dem Bett." },
-      { id: "6", type: "choice", q: "Wir fahren in ___ Stadt.", options: ["die", "der"], answer: "die", why: "Movement → accusative: die Stadt." },
+      { id: "6", type: "choice", q: "Wohin fahrt ihr? – Wir fahren in ___ Stadt.", options: ["die", "der"], answer: "die", why: "Wohin? (direction) → accusative: die Stadt. Movement inside a place takes the dative: Wir laufen im Park." },
       { id: "7", type: "choice", q: "Er stellt die Flasche in ___ Kühlschrank.", options: ["den", "dem"], answer: "den", why: "stellen = movement → accusative: den Kühlschrank." },
       { id: "8", type: "gap", q: "Das Auto steht vor ___ Haus. (das)", answers: ["dem"], why: "stehen = position → dative: dem Haus." },
       { id: "9", type: "choice", q: "Wohin gehst du? – ___", options: ["Ins Kino.", "Im Kino."], answer: "Ins Kino.", why: "Wohin? → accusative: in das = ins." },
@@ -428,7 +428,7 @@ export const GRAMMAR: GrammarRule[] = [
     level: "A2",
     topic: "sentence",
     summary: [
-      "After weil (because), dass (that), wenn (if/when) and ob (whether) the conjugated verb goes to the END.",
+      "After weil (because), dass (that), wenn (if/when) and ob (whether) the conjugated verb goes to the END. A separable verb joins up again: …, weil ich früh aufstehe.",
       "A comma separates the two clauses.",
       "If the subordinate clause comes first, the main clause starts with its verb: Wenn ich Zeit habe, komme ich.",
     ],
@@ -450,8 +450,8 @@ export const GRAMMAR: GrammarRule[] = [
       { id: "2", type: "choice", q: "Ich lerne Deutsch, weil ich in Deutschland ___.", options: ["arbeiten möchte", "möchte arbeiten"], answer: "arbeiten möchte", why: "The conjugated verb (möchte) is the very last word." },
       { id: "3", type: "choice", q: "Ich weiß, dass er morgen ___.", options: ["kommt", "kommen", "kommt er"], answer: "kommt", why: "After dass the verb goes to the end." },
       { id: "4", type: "order", prefix: "Er sagt,", words: ["schmeckt", "gut", "das Essen", "dass"], answers: ["dass das Essen gut schmeckt"], why: "dass + subject + rest + verb at the end." },
-      { id: "5", type: "choice", q: "___ ich Zeit habe, rufe ich dich an.", options: ["Wenn", "Weil", "Dass"], answer: "Wenn", why: "wenn = if/when (a condition)." },
-      { id: "6", type: "choice", q: "Weißt du, ___ der Bus schon weg ist?", options: ["ob", "dass", "weil"], answer: "ob", why: "Indirect yes/no question → ob." },
+      { id: "5", type: "choice", q: "___ ich Zeit habe, rufe ich dich an.", options: ["Wenn", "Ob", "Dass"], answer: "Wenn", why: "wenn = if/when (a condition)." },
+      { id: "6", type: "choice", q: "Ich frage mich, ___ der Bus schon weg ist.", options: ["ob", "dass", "weil"], answer: "ob", why: "Indirect yes/no question → ob." },
       { id: "7", type: "order", prefix: "Ich bin froh,", words: ["hast", "bestanden", "die Prüfung", "du", "dass"], answers: ["dass du die Prüfung bestanden hast"], why: "Perfekt in a subordinate clause: Partizip, then haben at the very end." },
       { id: "8", type: "choice", q: "Wenn es regnet, ___", options: ["bleibe ich zu Hause.", "ich bleibe zu Hause."], answer: "bleibe ich zu Hause.", why: "The subordinate clause is position 1, so the main clause starts with the verb." },
       { id: "9", type: "choice", q: "Ich kann nicht kommen, ___ ich arbeiten muss.", options: ["weil", "dass", "ob"], answer: "weil", why: "A reason → weil." },
@@ -466,7 +466,7 @@ export const GRAMMAR: GrammarRule[] = [
     topic: "adjectives",
     summary: [
       "Comparative: adjective + -er + als: Der Zug ist schneller als der Bus.",
-      "Superlative: am + adjective + -sten: am schnellsten. Same level: so … wie.",
+      "Superlative: am + adjective + -sten: am schnellsten (after -t, -d, -s, -z, -sch: -esten: am ältesten). Same level: so … wie.",
       "Many short adjectives add an umlaut: alt → älter, groß → größer, kalt → kälter.",
       "Irregular: gut – besser – am besten · viel – mehr – am meisten · gern – lieber – am liebsten.",
     ],
@@ -528,9 +528,9 @@ export const GRAMMAR: GrammarRule[] = [
       { id: "1", type: "choice", q: "Das ist der Mann, ___ in Berlin wohnt.", options: ["der", "den", "dem"], answer: "der", why: "He is the subject of 'wohnt' → nominative: der." },
       { id: "2", type: "choice", q: "Das ist der Mann, ___ ich gestern gesehen habe.", options: ["der", "den", "dem"], answer: "den", why: "He is the object of 'sehen' → accusative: den." },
       { id: "3", type: "choice", q: "Die Frau, ___ ich helfe, heißt Lena.", options: ["die", "der", "denen"], answer: "der", why: "helfen + dative; feminine → der." },
-      { id: "4", type: "gap", q: "Das Auto, ___ dort steht, ist neu.", answers: ["das"], why: "Neuter subject → das." },
+      { id: "4", type: "gap", q: "Das Auto, ___ dort steht, ist neu.", answers: ["das", "welches"], why: "Neuter subject → das." },
       { id: "5", type: "choice", q: "Die Kinder, mit ___ ich spiele, sind laut.", options: ["die", "denen", "den"], answer: "denen", why: "mit + dative plural → denen." },
-      { id: "6", type: "gap", q: "Der Kollege, ___ ich das Buch gegeben habe, ist krank.", answers: ["dem"], why: "geben: to whom → dative masculine: dem." },
+      { id: "6", type: "gap", q: "Der Kollege, ___ ich das Buch gegeben habe, ist krank.", answers: ["dem", "welchem"], why: "geben: to whom → dative masculine: dem." },
       { id: "7", type: "choice", q: "Wie heißt das Restaurant, ___ du so magst?", options: ["das", "dem", "den"], answer: "das", why: "Object of 'mögen', neuter → das." },
       { id: "8", type: "order", prefix: "Das ist die Firma,", words: ["sucht", "Elektroniker", "die"], answers: ["die Elektroniker sucht"], why: "Relative pronoun first, verb at the end." },
       { id: "9", type: "choice", q: "Die Stadt, in ___ ich wohne, ist schön.", options: ["die", "der", "das"], answer: "der", why: "in + position (Wo?) → dative feminine: der." },
@@ -546,7 +546,7 @@ export const GRAMMAR: GrammarRule[] = [
     summary: [
       "The passive puts the action in focus, not the person: Das Haus wird gebaut.",
       "Form: werden (conjugated, position 2) + Partizip II (end). Past: wurde + Partizip II.",
-      "The person who does it can be added with von + dative: …, von dem Elektriker.",
+      "The person who does it can be added with von + dative: Die Lampe wird vom Elektriker installiert.",
       "Very common in technical texts, instructions and work reports.",
     ],
     table: {
@@ -565,7 +565,7 @@ export const GRAMMAR: GrammarRule[] = [
       { de: "Die Brücke wurde 1990 gebaut.", en: "The bridge was built in 1990." },
     ],
     questions: [
-      { id: "1", type: "choice", q: "Das Auto ___ repariert.", options: ["wird", "werden", "ist"], answer: "wird", why: "Present passive: wird + Partizip II." },
+      { id: "1", type: "choice", q: "Das Auto ___ repariert.", options: ["wird", "werden", "werdet"], answer: "wird", why: "Present passive: wird + Partizip II." },
       { id: "2", type: "gap", q: "Die Briefe ___ heute geschickt. (werden)", answers: ["werden"], why: "Plural subject → werden." },
       { id: "3", type: "gap", q: "Hier wird Deutsch ___. (sprechen)", answers: ["gesprochen"], why: "Partizip II of sprechen: gesprochen." },
       { id: "4", type: "choice", q: "Das Haus ___ 1950 gebaut.", options: ["wurde", "wird", "würde"], answer: "wurde", why: "Past (1950) → wurde." },
@@ -637,7 +637,7 @@ export const GRAMMAR: GrammarRule[] = [
         ["Nom. neutral", "das neue Auto", "ein neues Auto"],
         ["Akk. maskulin", "den neuen Tisch", "einen neuen Tisch"],
         ["Dativ", "dem neuen Tisch", "einem neuen Tisch"],
-        ["Plural", "die neuen Autos", "neue Autos"],
+        ["Plural", "die neuen Autos", "neue Autos (ohne Artikel) · keine/meine neuen Autos"],
       ],
     },
     examples: [
@@ -667,7 +667,7 @@ export const GRAMMAR: GrammarRule[] = [
     topic: "cases",
     summary: [
       "The genitive shows possession (das Auto des Lehrers) and follows wegen, trotz, während, statt, innerhalb, außerhalb.",
-      "Masculine and neuter: des + -s or -es on the noun. Feminine and plural: der.",
+      "Masculine and neuter: des + -s or -es on the noun (but nouns like der Kollege, der Student: des Kollegen, des Studenten). Feminine and plural: der.",
       "In everyday speech many people use the dative instead, but exams and written German expect the genitive.",
     ],
     table: {
@@ -767,7 +767,7 @@ export const GRAMMAR: GrammarRule[] = [
       { id: "4", type: "order", words: ["werden", "gelöst", "kann", "Das Problem"], answers: ["Das Problem kann gelöst werden"], why: "Modal in position 2, then Partizip II + werden at the end." },
       { id: "5", type: "choice", q: "Die E-Mail ___ schon geschickt worden.", options: ["ist", "hat", "wird"], answer: "ist", why: "Perfekt passive: sein + Partizip II + worden." },
       { id: "6", type: "gap", q: "Hier darf nicht geraucht ___.", answers: ["werden"], why: "Modal + Partizip II + werden." },
-      { id: "7", type: "choice", q: "Ich glaube, dass die Maschine repariert werden ___.", options: ["muss", "müssen", "wird"], answer: "muss", why: "Subordinate clause: the conjugated modal goes to the very end; die Maschine → muss." },
+      { id: "7", type: "choice", q: "Ich glaube, dass die Maschine repariert werden ___.", options: ["muss", "müssen", "musst"], answer: "muss", why: "Subordinate clause: the conjugated modal goes to the very end; die Maschine → muss." },
       { id: "8", type: "choice", q: "Perfekt passive of 'Die Tür wird geöffnet':", options: ["Die Tür ist geöffnet worden.", "Die Tür hat geöffnet worden.", "Die Tür ist geöffnet geworden."], answer: "Die Tür ist geöffnet worden.", why: "sein + Partizip II + worden." },
       { id: "9", type: "gap", q: "Die Fenster ___ gestern geputzt worden. (sein)", answers: ["sind"], why: "Plural → sind … worden." },
       { id: "10", type: "order", prefix: "Ich weiß nicht,", words: ["kann", "werden", "repariert", "das Gerät", "ob"], answers: ["ob das Gerät repariert werden kann"], why: "Subordinate clause: Partizip II + werden + modal at the very end." },
@@ -806,6 +806,6 @@ export function rightAnswer(q: Question): string {
 
 /** The question as one line of text, for result and mistake lists. */
 export function questionText(q: Question): string {
-  if (q.type === "order") return `${q.prefix ? `${q.prefix} ` : ""}[${q.words.join(" / ")}]`;
+  if (q.type === "order") return `${q.prefix ? `${q.prefix} ` : ""}[${q.words.join(" / ")}]${q.end ?? "."}`;
   return q.q;
 }

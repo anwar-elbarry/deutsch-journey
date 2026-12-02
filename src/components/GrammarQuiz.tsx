@@ -237,6 +237,10 @@ export default function GrammarQuiz({
               </button>
             ))}
             {picked.length === 0 && <span className="muted">…</span>}
+            {/* Shows whether the sentence is a statement, a question or a command. */}
+            <span className="order-end" aria-hidden>
+              {q.end ?? "."}
+            </span>
           </div>
           <div className="order-pool" lang="de">
             {words.map((w, wi) =>
@@ -274,6 +278,7 @@ export default function GrammarQuiz({
               <span lang="de">
                 {q.type === "order" && q.prefix ? `${q.prefix} ` : ""}
                 {rightAnswer(q)}
+                {q.type === "order" ? (q.end ?? ".") : ""}
               </span>
             )}
             <div className="small">{q.why}</div>
