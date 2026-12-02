@@ -11,11 +11,14 @@ import WordList from "@/components/WordList";
 export default async function VocabPage() {
   await requirePage();
   const { t } = await getT();
-  const stats = await vocabStats();
-  const cards = await dueCards(num(await getSettings(), "new_cards_per_day", NEW_CARDS_PER_DAY));
-  const words = await getWords();
-  const practice = await practiceCards();
-  const hasKey = await hasApiKey();
+  const settings = await getSettings();
+  const [stats, cards, words, practice, hasKey] = await Promise.all([
+    vocabStats(),
+    dueCards(num(settings, "new_cards_per_day", NEW_CARDS_PER_DAY)),
+    getWords(),
+    practiceCards(),
+    hasApiKey(),
+  ]);
 
   const tiles: [string, number][] = [
     [t("vocab.due"), stats.due],

@@ -125,7 +125,9 @@ export async function vocabStats(): Promise<VocabStats> {
       (SELECT COUNT(*)::int FROM vocab) AS words,
       (SELECT COUNT(*)::int FROM vocab_cards WHERE due_date IS NOT NULL AND due_date <= ${d0}) AS due,
       (SELECT COUNT(*)::int FROM vocab_cards WHERE due_date IS NULL) AS fresh,
-      (SELECT COUNT(*)::int FROM vocab_cards WHERE interval_days >= 21) AS learned,
+      -- Words, not cards: a word counts once both of its cards are at 21 days or more.
+      (SELECT COUNT(*)::int FROM (
+         SELECT vocab_id FROM vocab_cards GROUP BY vocab_id HAVING MIN(interval_days) >= 21) w) AS learned,
       (SELECT COUNT(*)::int FROM vocab_reviews WHERE date = ${d0}) AS "reviewedToday"`;
   return { ...s };
 }

@@ -4,7 +4,7 @@ import { addDays, daysBetween, formatDate, formatMinutes, today, weekday } from 
 import { studyLabel, type Lang, type T } from "@/lib/i18n";
 import { getT } from "@/lib/lang";
 import { daysSinceLastReview } from "@/lib/learning";
-import { vocabStats } from "@/lib/vocab";
+import { dueCards, NEW_CARDS_PER_DAY } from "@/lib/vocab";
 import {
   currentPhase,
   blocksForDate,
@@ -33,7 +33,7 @@ function Countdown({ label, date, t, lang }: { label: string; date: string; t: T
       <div className="stat-label">{label}</div>
       <div className="stat-value">{days >= 0 ? days : "✓"}</div>
       <div className="stat-sub">
-        {days >= 0 ? t("dash.daysUntil", { date: formatted }) : t("dash.since", { date: formatted })}
+        {days >= 0 ? t("dash.daysUntil", { n: days, date: formatted }) : t("dash.since", { date: formatted })}
       </div>
     </div>
   );
@@ -59,10 +59,10 @@ export default async function Dashboard() {
 
   const weekStart = addDays(d0, -6);
   // Independent queries run at the same time: each one is a round trip to the database.
-  const [week, weekCats, nicos, phases, checkpoint, dueSoon, blocks, logged, s, totalMinutes, vocab, sinceReview, lessonDays] =
+  const [week, weekCats, nicos, phases, checkpoint, dueSoon, blocks, logged, s, totalMinutes, cards, sinceReview, lessonDays] =
     await Promise.all([
       minutesByDay(weekStart, d0, true),
-      minutesByCategory(weekStart, d0),
+      minutesByCategory(weekStart, d0, true),
       nicosStats(settings),
       getPhases(),
       nextCheckpoint(),
@@ -71,7 +71,7 @@ export default async function Dashboard() {
       blockMinutes(d0),
       streak(streakMin),
       totalGermanMinutes(),
-      vocabStats(),
+      dueCards(num(settings, "new_cards_per_day", NEW_CARDS_PER_DAY)),
       daysSinceLastReview(),
       lessonsByDay(14),
     ]);
@@ -82,13 +82,18 @@ export default async function Dashboard() {
   const phase = currentPhase(phases);
   const checks = blocks.filter((b) => (logged.get(b.id) ?? 0) > 0);
   const totalHours = totalMinutes / 60;
-  const vocabDue = vocab.due + vocab.fresh;
+  // What today's vocabulary session really offers (due reviews + today's new words), as on /vokabeln.
+  const vocabDue = cards.both.length;
   // Suggest the weekly review once there is something to review and the last one is a week old.
   const reviewDue = sinceReview === null ? totalMinutes >= 300 : sinceReview >= 7;
   const catLabel = (k: string) => studyLabel(lang, k, STUDY_CATEGORIES.find((c) => c.key === k)?.label ?? k);
 
+  const decimal = (x: number) =>
+    x.toLocaleString(lang === "de" ? "de-DE" : "en-GB", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const paceBadge =
-    nicos.daysAheadOfTarget === null ? (
+    nicos.daysAheadOfTarget === null && nicos.started && nicos.done < nicos.total ? (
+      <span className="badge bad">{t("dash.noProgress")}</span>
+    ) : nicos.daysAheadOfTarget === null ? (
       <span className="badge">{t("dash.noData")}</span>
     ) : nicos.daysAheadOfTarget >= 0 ? (
       <span className="badge ok">{t("dash.ahead", { n: nicos.daysAheadOfTarget })}</span>
@@ -112,7 +117,7 @@ export default async function Dashboard() {
         <div className="card">
           <div className="stat-label">{t("dash.streak")}</div>
           <div className="stat-value">{s}</div>
-          <div className="stat-sub">{t("dash.streakSub", { min: streakMin, hours: totalHours.toFixed(0) })}</div>
+          <div className="stat-sub">{t("dash.streakSub", { n: s, min: streakMin, hours: totalHours.toFixed(0) })}</div>
         </div>
       </div>
 
@@ -161,11 +166,13 @@ export default async function Dashboard() {
             <span style={{ width: `${Math.min(100, (nicos.done / nicos.total) * 100)}%` }} />
           </div>
           <p className="small muted mt">
-            {t("dash.pace", {
-              pace: nicos.pacePerDay.toFixed(1),
-              needed: nicos.neededPerDay.toFixed(1),
-              date: formatDate(nicos.targetDate, lang),
-            })}
+            {nicos.targetPassed
+              ? t("dash.paceOnly", { pace: decimal(nicos.pacePerDay) })
+              : t("dash.pace", {
+                  pace: decimal(nicos.pacePerDay),
+                  needed: decimal(nicos.neededPerDay),
+                  date: formatDate(nicos.targetDate, lang),
+                })}
             {nicos.projectedFinish && <> · {t("dash.forecast", { date: formatDate(nicos.projectedFinish, lang) })}</>}
           </p>
           <LessonButtons todayCount={nicos.todayCount} />

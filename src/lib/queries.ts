@@ -213,11 +213,16 @@ export async function minutesByDay(from: string, to: string, germanOnly = false)
   return new Map(rows.map((r) => [r.date, r.m]));
 }
 
-export async function minutesByCategory(from: string, to: string): Promise<{ category: string; m: number }[]> {
+export async function minutesByCategory(
+  from: string,
+  to: string,
+  germanOnly = false,
+): Promise<{ category: string; m: number }[]> {
   const sql = await getDb();
   return plain(
     await sql`
-      SELECT category, SUM(minutes) AS m FROM sessions WHERE date BETWEEN ${from} AND ${to}
+      SELECT category, SUM(minutes) AS m FROM sessions
+      WHERE date BETWEEN ${from} AND ${to} ${germanOnly ? sql`AND category IN ${sql(GERMAN_KEYS)}` : sql``}
       GROUP BY category ORDER BY m DESC`,
   );
 }
@@ -252,6 +257,10 @@ export interface NicosStats {
   daysAheadOfTarget: number | null;
   neededPerDay: number;
   todayCount: number;
+  /** At least one lesson was logged in the app. */
+  started: boolean;
+  /** The target date is in the past. */
+  targetPassed: boolean;
 }
 
 export async function nicosStats(settings: Record<string, string>): Promise<NicosStats> {
@@ -264,19 +273,22 @@ export async function nicosStats(settings: Record<string, string>): Promise<Nico
   const [stats] = await sql<{ logged: number; today: number; first: string | null }[]>`
     SELECT COALESCE(SUM(count), 0)::int AS logged,
            COALESCE(SUM(count) FILTER (WHERE date = ${d0}), 0)::int AS today,
-           MIN(date) AS first
+           -- The first day that really has lessons (a +1 undone with −1 nets to 0).
+           (SELECT MIN(date) FROM (SELECT date FROM lesson_log GROUP BY date HAVING SUM(count) > 0) d) AS first
     FROM lesson_log`;
   const done = before + stats.logged;
 
-  // Pace over the last 14 days (or since the first logged lesson if that's more recent).
+  // Pace over the last 14 days (or since the first logged lesson if that's more recent). Today only
+  // counts once it has lessons, so the pace doesn't drop every morning and climb during the day.
   let pacePerDay = 0;
   if (stats.first) {
-    const windowStart = addDays(d0, -13);
+    const end = stats.today > 0 ? d0 : addDays(d0, -1);
+    const windowStart = addDays(end, -13);
     const from = stats.first > windowStart ? stats.first : windowStart;
-    const span = daysBetween(from, d0) + 1;
+    const span = Math.max(1, daysBetween(from, end) + 1);
     const [{ n: recent }] = await sql<{ n: number }[]>`
-      SELECT COALESCE(SUM(count), 0)::int AS n FROM lesson_log WHERE date >= ${from}`;
-    pacePerDay = recent / span;
+      SELECT COALESCE(SUM(count), 0)::int AS n FROM lesson_log WHERE date >= ${from} AND date <= ${end}`;
+    pacePerDay = Math.max(0, recent) / span;
   }
   const remaining = Math.max(0, total - done);
   const projectedFinish = remaining === 0 ? d0 : pacePerDay > 0 ? addDays(d0, Math.ceil(remaining / pacePerDay)) : null;
@@ -291,6 +303,8 @@ export async function nicosStats(settings: Record<string, string>): Promise<Nico
     daysAheadOfTarget,
     neededPerDay: remaining / daysLeft,
     todayCount: stats.today,
+    started: stats.first !== null,
+    targetPassed: daysBetween(d0, targetDate) < 0,
   };
 }
 

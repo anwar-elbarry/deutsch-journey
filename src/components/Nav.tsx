@@ -40,7 +40,7 @@ export default function Nav({
             <span style={{ background: "#dd0000" }} />
             <span style={{ background: "#ffce00" }} />
           </span>
-          Deutsch Journey
+          <span className="brand-name">Deutsch Journey</span>
         </div>
         {LINKS.map((l) => {
           const active =

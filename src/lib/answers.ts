@@ -39,17 +39,40 @@ function clean(s: string): string {
     .trim();
 }
 
-/** "a/b, c; d" → ["a", "b", "c", "d"] */
-function options(s: string): string[] {
-  return s
-    .split(/[/;,]/)
-    .map((x) => x.trim())
-    .filter(Boolean);
+/** "sb", "sth", "etw" … at the end of a meaning are placeholders, not part of the answer. */
+const PLACEHOLDER = /\s+(sb|sth|someone|something|smb|smth|etw|jdn|jdm|jemanden|jemandem|etwas)$/i;
+
+/** "der/die Angestellte" → ["der Angestellte", "die Angestellte"] (a slash inside a phrase). */
+function expandSlash(p: string): string[] {
+  const m = /(\S+)\/(\S+)/.exec(p);
+  if (!m) return [p];
+  return [m[1], m[2]].flatMap((w) => expandSlash(p.slice(0, m.index) + w + p.slice(m.index + m[0].length)));
+}
+
+/**
+ * All accepted forms of a stored answer. The whole text always counts; ";" and " / " separate
+ * alternatives; a slash inside a phrase gives both variants. Commas separate English meanings, but
+ * in German they are usually part of the phrase ("Ja, gerne!"), so they only separate German
+ * answers when every part is a noun with its article ("der Lehrer, die Lehrerin").
+ */
+function options(s: string, lang: "de" | "en"): string[] {
+  const base = s.replace(/\([^)]*\)/g, " ");
+  const parts = base.split(/;|\s\/\s/);
+  const commaParts = parts.flatMap((p) => p.split(","));
+  const splitCommas =
+    lang === "en" || commaParts.every((p) => ARTICLES.includes(p.trim().split(" ")[0]?.toLowerCase() ?? ""));
+  const all = [base, ...parts, ...(splitCommas ? commaParts : [])];
+  return [...new Set(all.flatMap(expandSlash).map((x) => x.trim().replace(PLACEHOLDER, "").trim()).filter(Boolean))];
 }
 
 /** Lower case, with umlauts and ß written out, so "Tuer" and "Tür" compare equal. */
 function fold(s: string): string {
   return s.toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss");
+}
+
+/** Lower case without the dots, so "Tur" and "Tür" compare equal. */
+function strip(s: string): string {
+  return s.toLowerCase().replace(/ä/g, "a").replace(/ö/g, "o").replace(/ü/g, "u").replace(/ß/g, "ss");
 }
 
 function distance(a: string, b: string): number {
@@ -75,56 +98,81 @@ function isTypo(given: string, target: string): boolean {
   return tol > 0 && distance(given, target) <= tol;
 }
 
+const RANK = { correct: 0, almost: 1, wrong: 2 } as const;
+
+/** Prefer the better result; among equal results keep the one that explains why. */
+function better(a: Verdict, b: Verdict): Verdict {
+  if (RANK[b.result] < RANK[a.result] || (b.result === a.result && b.reason && !a.reason)) return b;
+  return a;
+}
+
 // ---------- German shown, English typed ----------
 function normalizeEnglish(s: string): string {
   return clean(s)
     .toLowerCase()
-    .replace(/^(to|the|a|an) /, "");
+    .replace(/^(to|the|a|an) /, "")
+    .replace(PLACEHOLDER, "")
+    .trim();
 }
 
-function checkEnglish(word: WordData, input: string): Verdict {
-  const given = normalizeEnglish(input);
+function checkOneEnglish(accepted: string[], given: string): Verdict {
   if (!given) return { result: "wrong" };
-  const accepted = [word.english, ...word.alternatives].flatMap(options).map(normalizeEnglish).filter(Boolean);
   if (accepted.includes(given)) return { result: "correct" };
   if (accepted.some((a) => isTypo(given, a))) return { result: "almost", reason: "typo" };
   return { result: "wrong" };
 }
 
+function checkEnglish(word: WordData, input: string): Verdict {
+  const accepted = [word.english, ...word.alternatives].flatMap((x) => options(x, "en")).map(normalizeEnglish).filter(Boolean);
+  const whole = checkOneEnglish(accepted, normalizeEnglish(input));
+  if (whole.result === "correct") return whole;
+  // Several meanings typed at once ("big, large"): each one must be right.
+  const parts = input.split(/[,;/]/).map(normalizeEnglish).filter(Boolean);
+  if (parts.length < 2) return whole;
+  const each = parts.map((p) => checkOneEnglish(accepted, p));
+  if (each.some((v) => v.result === "wrong")) return whole;
+  return better(whole, each.some((v) => v.result === "almost") ? { result: "almost", reason: "typo" } : { result: "correct" });
+}
+
 // ---------- English + Arabic shown, German typed ----------
-function splitArticle(s: string): { article: string | null; rest: string } {
-  const [first, ...rest] = s.split(" ");
-  if (rest.length > 0 && ARTICLES.includes(first.toLowerCase())) return { article: first.toLowerCase(), rest: rest.join(" ") };
-  return { article: null, rest: s };
+/** Compares a German answer without an article (verbs, phrases, nouns written without one). */
+function compareGerman(target: string, given: string, phrase: boolean): Verdict {
+  if (given === target) return { result: "correct" };
+  // The first letter of a phrase may be small: "bis später" for "Bis später".
+  const firstLow = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+  if (phrase && firstLow(given) === firstLow(target)) return { result: "correct" };
+  if (given.toLowerCase() === target.toLowerCase()) return { result: "almost", reason: "capital" };
+  if (fold(given) === fold(target) || strip(given) === strip(target)) return { result: "almost", reason: "umlaut" };
+  if (isTypo(fold(given), fold(target))) return { result: "almost", reason: "typo" };
+  return { result: "wrong" };
 }
 
 function checkGermanOption(target: string, given: string): Verdict {
-  if (given === target) return { result: "correct" };
-  const t = splitArticle(target);
-  const g = splitArticle(given);
-  const wordClose = fold(g.rest) === fold(t.rest) || isTypo(fold(g.rest), fold(t.rest));
+  const [first, ...restWords] = target.split(" ");
+  const article = restWords.length > 0 && ARTICLES.includes(first.toLowerCase()) ? first.toLowerCase() : null;
+  if (!article) return compareGerman(target, given, target.includes(" "));
 
   // For nouns the article is part of the answer: it is the only way to learn the gender.
-  if (t.article && wordClose) {
-    if (!g.article) return { result: "wrong", reason: "noArticle" };
-    if (g.article !== t.article) return { result: "wrong", reason: "article" };
+  const rest = restWords.join(" ");
+  const words = given.split(" ");
+  let givenArticle: string | null = null;
+  let givenRest = given;
+  if (words.length === restWords.length + 1) {
+    givenArticle = words[0].toLowerCase();
+    givenRest = words.slice(1).join(" ");
   }
-  if (given.toLowerCase() === target.toLowerCase()) return { result: "almost", reason: "capital" };
-  if (fold(given) === fold(target)) return { result: "almost", reason: "umlaut" };
-  if (isTypo(fold(given), fold(target))) return { result: "almost", reason: "typo" };
-  return { result: "wrong" };
+  const word = compareGerman(rest, givenRest, false);
+  if (word.result === "wrong") return { result: "wrong" };
+  if (!givenArticle) return { result: "wrong", reason: "noArticle" };
+  if (givenArticle !== article) return { result: "wrong", reason: "article" };
+  return word;
 }
 
 function checkGerman(word: WordData, input: string): Verdict {
   const given = clean(input);
   if (!given) return { result: "wrong" };
-  const rank = { correct: 0, almost: 1, wrong: 2 };
   let best: Verdict = { result: "wrong" };
-  for (const target of options(word.german).map(clean)) {
-    const v = checkGermanOption(target, given);
-    // Prefer the better result; among wrong answers keep the one that explains why.
-    if (rank[v.result] < rank[best.result] || (v.result === best.result && v.reason && !best.reason)) best = v;
-  }
+  for (const target of options(word.german, "de").map(clean).filter(Boolean)) best = better(best, checkGermanOption(target, given));
   return best;
 }
 
