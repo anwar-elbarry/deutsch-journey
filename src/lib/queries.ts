@@ -23,8 +23,16 @@ export interface Task {
   checkpoint: number;
   status: "todo" | "doing" | "done";
   done_at: string | null;
-  /** Set when the milestone ticks itself from the app's data (see syncAutoTasks). */
-  auto: string | null;
+}
+
+export interface Goal {
+  id: number;
+  title: string;
+  /** The goal's date: from its setting when it has one (e.g. b1_exam_date), else its own. */
+  date: string | null;
+  setting_key: string | null;
+  progress: string | null;
+  done: number;
 }
 
 export interface Block {
@@ -119,12 +127,30 @@ export async function nextCheckpoint(): Promise<Task | undefined> {
   return row;
 }
 
-export async function openTasksDueSoon(days = 14): Promise<Task[]> {
+/** Open tasks, soonest first; tasks without a date come last. */
+export async function openTasks(limit = 1000): Promise<Task[]> {
   const sql = await getDb();
-  const limit = addDays(today(), days);
   return plain<Task>(
-    await sql`SELECT * FROM tasks WHERE status <> 'done' AND due_date <= ${limit} ORDER BY due_date, sort LIMIT 8`,
+    await sql`
+      SELECT * FROM tasks WHERE status <> 'done'
+      ORDER BY due_date IS NULL, due_date, sort, id LIMIT ${limit}`,
   );
+}
+
+/** Done tasks, most recent first. */
+export async function doneTasks(): Promise<Task[]> {
+  const sql = await getDb();
+  return plain<Task>(await sql`SELECT * FROM tasks WHERE status = 'done' ORDER BY done_at DESC NULLS LAST, id DESC`);
+}
+
+/** Goals with their dates, open ones first and then by date. */
+export async function getGoals(settings: Record<string, string>): Promise<Goal[]> {
+  const sql = await getDb();
+  const rows = await sql<(Omit<Goal, "date"> & { target_date: string | null })[]>`
+    SELECT id, title, target_date, setting_key, progress, done FROM goals ORDER BY sort, id`;
+  return rows
+    .map(({ target_date, ...g }) => ({ ...g, date: (g.setting_key ? settings[g.setting_key] : target_date) || null }))
+    .sort((a, b) => a.done - b.done || (a.date ?? "9999").localeCompare(b.date ?? "9999"));
 }
 
 // ---------- daily plan ----------

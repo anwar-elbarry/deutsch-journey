@@ -5,6 +5,8 @@ import { listModels, RECOMMENDED_MODELS } from "@/lib/openrouter";
 import { getSettings } from "@/lib/queries";
 import { saveSettings } from "@/app/actions";
 import AiSettingsForm from "@/components/AiSettingsForm";
+import LoadPlanButton from "@/components/LoadPlanButton";
+import Link from "next/link";
 
 export default async function SettingsPage() {
   await requirePage();
@@ -34,25 +36,10 @@ export default async function SettingsPage() {
         </div>
 
         <div className="card">
-          <h2>{t("settings.dates")}</h2>
-          <div className="form-grid">
-            <label>
-              {t("dash.b1")}
-              <input type="date" name="b1_exam_date" defaultValue={s.b1_exam_date} />
-            </label>
-            <label>
-              {t("dash.b2")}
-              <input type="date" name="b2_exam_date" defaultValue={s.b2_exam_date} />
-            </label>
-            <label>
-              {t("settings.ausbildungStart")}
-              <input type="date" name="ausbildung_start" defaultValue={s.ausbildung_start} />
-            </label>
-          </div>
-        </div>
-
-        <div className="card">
           <h2>{t("settings.goals")}</h2>
+          <p className="small muted">
+            {t("settings.datesMoved")} <Link href="/aufgaben">{t("nav.goals")}</Link>
+          </p>
           <div className="form-grid">
             <label>
               {t("settings.dailyGoal")}
@@ -69,10 +56,6 @@ export default async function SettingsPage() {
             <label>
               {t("settings.nicosBefore")}
               <input type="number" min={0} max={1000} name="nicos_done_before" defaultValue={s.nicos_done_before ?? "0"} />
-            </label>
-            <label>
-              {t("settings.nicosTarget")}
-              <input type="date" name="nicos_target_date" defaultValue={s.nicos_target_date} />
             </label>
             <label>
               {t("settings.newCards")}
@@ -112,6 +95,12 @@ export default async function SettingsPage() {
       <div className="card mt">
         <h2>{t("settings.ai")}</h2>
         <AiSettingsForm status={status} models={models} live={live} recommended={RECOMMENDED_MODELS} />
+      </div>
+
+      <div className="card mt">
+        <h2>{t("today.resetPlan")}</h2>
+        <p className="small muted">{t("today.resetPlanText")}</p>
+        <LoadPlanButton />
       </div>
     </>
   );

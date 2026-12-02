@@ -1,142 +1,53 @@
 // Initial data, taken from the Ausbildung plan (Dec 2026 → Aug 2028).
 
-export type Category = "german" | "electrical" | "applications" | "visa";
-
-/**
- * Milestones the app can check from its own data tick themselves (see syncAutoTasks in db.ts):
- * routine: 10+ words and a first review · nicos_*: Nicos Weg lesson count · first_mock: a practice test of 2 h+.
- */
-export const AUTO_KEYS = ["routine", "nicos_a1", "nicos_a2", "nicos_b1", "first_mock"] as const;
-export type AutoKey = (typeof AUTO_KEYS)[number];
-
-/** Lesson where each Nicos Weg level ends: an estimate of a third of the course per level. */
-export function nicosLevelEnds(total: number): Record<"nicos_a1" | "nicos_a2" | "nicos_b1", number> {
-  return { nicos_a1: Math.round(total / 3), nicos_a2: Math.round((total * 2) / 3), nicos_b1: total };
-}
-
 export interface PhaseSeed {
   key: string;
   name: string;
   start: string;
   end: string;
-  /**
-   * One-off milestones only. Daily habits (lessons, vocabulary, speaking…) live in the weekly plan
-   * (PLAN_BLOCKS), which tracks them day by day.
-   */
-  tasks: { title: string; category: Category; due: string; checkpoint?: boolean; replaces?: string[]; auto?: AutoKey }[];
 }
 
-/** Bump when PHASES changes: the Tasks page then offers to update the task list. */
-export const TASKS_VERSION = "5";
-
-// Phases follow the weekly plan: Dec–Feb A1 → A2, March to the B1 exam on 3–4 May 2027,
-// B2 until the exam on 7–8 July 2027, then applications. Nicos Weg dates follow the weekly plan from 1 Dec:
-// 15 lessons a week until February, then 2 a day (Mon–Sat) → lesson 76 on 5 Jan, 152 on 9 Feb, 228 on 20 Mar.
+// The phases of the plan. They are not shown as a list any more: the weekly review uses the current
+// phase's name, and the daily plan blocks follow the same dates (see PLAN_BLOCKS).
 export const PHASES: PhaseSeed[] = [
-  {
-    key: "ph1",
-    name: "Phase 1 — A1 → A2 (Nicos Weg)",
-    start: "2026-12-01",
-    end: "2027-02-28",
-    tasks: [
-      { title: "Set up the daily routine in the app: vocabulary every morning, new words every evening", category: "german", due: "2026-12-06", replaces: ["Install Anki and start the daily routine"], auto: "routine" },
-      { title: "Get a grammar book (Menschen / Schritte international A1–A2)", category: "german", due: "2026-12-13", replaces: ["Get a grammar book (Menschen / Schritte international A1)"] },
-      { title: "Find 2–3 regular speaking partners (Discord, Tandem / HelloTalk) who agree to correct you", category: "german", due: "2026-12-20" },
-      { title: "Nicos Weg A1 finished", category: "german", due: "2027-01-05", replaces: ["Nicos Weg A1 finished + DW A1 placement test"], auto: "nicos_a1" },
-      { title: "DW A1 placement test", category: "german", due: "2027-01-07", checkpoint: true, replaces: ["Nicos Weg A1 finished + DW A1 placement test"] },
-      { title: "Contact 5–10 electricians about a Praktikum (May–June)", category: "electrical", due: "2027-01-31" },
-      { title: "Nicos Weg A2 finished", category: "german", due: "2027-02-09", replaces: ["Nicos Weg A2 finished + DW A2 placement test"], auto: "nicos_a2" },
-      { title: "DW A2 placement test", category: "german", due: "2027-02-11", checkpoint: true, replaces: ["Nicos Weg A2 finished + DW A2 placement test"] },
-      { title: "Book the Goethe B1 exam (3–4 May 2027)", category: "german", due: "2027-02-15", replaces: ["Book the B1 exam (Goethe / telc) for end of April or May"] },
-    ],
-  },
-  {
-    key: "ph2",
-    name: "Phase 2 — B1 + B1 exam",
-    start: "2027-03-01",
-    end: "2027-05-04",
-    tasks: [
-      { title: "First full B1 mock under time (note the score of each module)", category: "german", due: "2027-03-06", auto: "first_mock" },
-      { title: "Nicos Weg B1 finished", category: "german", due: "2027-03-20", checkpoint: true, auto: "nicos_b1" },
-      { title: "Confirm the Praktikum dates", category: "electrical", due: "2027-03-31" },
-      { title: "Full B1 mock passed comfortably (≥ 70 in every module)", category: "german", due: "2027-04-24", checkpoint: true, replaces: ["Full B1 practice test passed comfortably"] },
-      { title: "Take the Goethe B1 exam (3–4 May 2027)", category: "german", due: "2027-05-04", checkpoint: true, replaces: ["Take the B1 exam (Goethe, 3–4 May 2027)"] },
-    ],
-  },
-  {
-    key: "ph3",
-    name: "Phase 3 — B2 + Praktikum",
-    start: "2027-05-05",
-    end: "2027-07-08",
-    tasks: [
-      { title: "B2 course book (Aspekte neu B2 / Sicher! B2)", category: "german", due: "2027-05-09", replaces: ["B2 course book (Aspekte neu B2 / Sicher! B2) alongside the daily plan"] },
-      { title: "Register for Goethe B2 (7–8 July) when registration opens on 24 May", category: "german", due: "2027-05-24", replaces: ["Register for Goethe B2 (7–8 July session) when registration opens on 24 May"] },
-      { title: "B1 certificate in hand + decide whether EGT is right for you", category: "german", due: "2027-06-15", checkpoint: true },
-      { title: "Electrical Praktikum (4 weeks)", category: "electrical", due: "2027-06-30" },
-      { title: "Get a signed Praktikum certificate listing your tasks", category: "electrical", due: "2027-06-30" },
-      { title: "Take the Goethe B2 exam (7–8 July 2027)", category: "german", due: "2027-07-08", checkpoint: true, replaces: ["Take the B2 exam (Goethe, 7–8 July 2027)"] },
-    ],
-  },
-  {
-    key: "ph4",
-    name: "Phase 4 — Application file",
-    start: "2027-07-09",
-    end: "2027-08-31",
-    tasks: [
-      { title: "Jobbörse email alert (EGT, Betriebstechnik, Automatisierung)", category: "applications", due: "2027-07-18" },
-      { title: "German CV (Elektroniker version + FI version)", category: "applications", due: "2027-07-25" },
-      { title: "B2 result (about 3 weeks after the exam); if a module failed, rebook only that module", category: "german", due: "2027-07-31" },
-      { title: "Apply for an official evaluation of the Bac (Zeugnisanerkennungsstelle)", category: "applications", due: "2027-07-31" },
-      { title: "Cover letters: EGT / Betriebstechnik / FI", category: "applications", due: "2027-08-08" },
-      { title: "Simple translations of the Bac + YouCode certificate", category: "applications", due: "2027-08-08" },
-      { title: "Watch the 60 shortlisted companies (career pages, start dates)", category: "applications", due: "2027-08-15", replaces: ["Watch the 60 shortlisted companies"] },
-      { title: "Electrical project (ESP32 + relay + web app), documented in German", category: "electrical", due: "2027-08-31" },
-      { title: "One full Einstellungstest practice test (maths, logic, electricity)", category: "electrical", due: "2027-08-31", replaces: ["Einstellungstest prep — 30 min a day"] },
-      { title: "First applications to industry (Betriebstechnik / Automatisierung)", category: "applications", due: "2027-08-31" },
-      { title: "Application file ready, with the B2 certificate attached", category: "applications", due: "2027-08-31", checkpoint: true },
-    ],
-  },
-  {
-    key: "ph5",
-    name: "Phase 5 — Applications",
-    start: "2027-09-01",
-    end: "2028-02-29",
-    tasks: [
-      { title: "Interview answers prepared and practised out loud (10 common questions)", category: "applications", due: "2027-10-15", replaces: ["Practise interview answers out loud every week"] },
-      { title: "Only if the July B2 was not passed: retake in September / October", category: "german", due: "2027-10-31" },
-      { title: "At least 3–5 interviews", category: "applications", due: "2027-12-31", checkpoint: true, replaces: ["At least 3–5 interviews by December 2027"] },
-      { title: "150+ applications (60% EGT / 30% BT-AT / 10% FISI)", category: "applications", due: "2028-01-31" },
-      { title: "Contract signed", category: "applications", due: "2028-02-29", checkpoint: true, replaces: ["Contract signed (target: February 2028)"] },
-    ],
-  },
-  {
-    key: "ph6",
-    name: "Phase 6 — Visa and departure",
-    start: "2028-03-01",
-    end: "2028-08-31",
-    tasks: [
-      { title: "Employer starts the fast-track procedure (beschleunigtes Fachkräfteverfahren)", category: "visa", due: "2028-03-31" },
-      // The employer needs the documents (with translations) to start the fast-track procedure.
-      { title: "Certified translations", category: "visa", due: "2028-03-15" },
-      { title: "Blocked account (Sperrkonto) if the training pay is below the amount the embassy requires (check the current figure in early 2028)", category: "visa", due: "2028-04-30", replaces: ["Blocked account (Sperrkonto) if pay is under €1,048 a month"] },
-      { title: "Visa appointment at the embassy in Rabat (fast-track procedure: about 3 weeks after the pre-approval)", category: "visa", due: "2028-05-15", replaces: ["Visa appointment in Rabat (Auslandsportal → TLScontact)"] },
-      { title: "Find housing (ask the employer for help)", category: "visa", due: "2028-07-15" },
-      { title: "International driving permit", category: "visa", due: "2028-07-15" },
-      { title: "Ausbildung starts 🎉", category: "visa", due: "2028-08-01", checkpoint: true },
-    ],
-  },
+  { key: "ph1", name: "Phase 1 — A1 → A2 (Nicos Weg)", start: "2026-12-01", end: "2027-02-28" },
+  { key: "ph2", name: "Phase 2 — B1 + B1 exam", start: "2027-03-01", end: "2027-05-04" },
+  { key: "ph3", name: "Phase 3 — B2 + Praktikum", start: "2027-05-05", end: "2027-07-08" },
+  { key: "ph4", name: "Phase 4 — Application file", start: "2027-07-09", end: "2027-08-31" },
+  { key: "ph5", name: "Phase 5 — Applications", start: "2027-09-01", end: "2028-02-29" },
+  { key: "ph6", name: "Phase 6 — Visa and departure", start: "2028-03-01", end: "2028-08-31" },
 ];
 
-/** Old phase keys (task list version 1) → new phase, for tasks kept when the list is updated. */
-export const OLD_PHASE_KEYS: Record<string, string> = {
-  p1: "ph1",
-  p2: "ph1",
-  p3: "ph2",
-  p4: "ph3",
-  p5: "ph4",
-  p6: "ph5",
-  p7: "ph6",
-};
+export type Category = "german" | "electrical" | "applications" | "visa";
+
+/**
+ * The starting task list: only the next important steps, so the list stays short. Later steps
+ * (applications, visa…) are added by hand when they matter. Titles are stored in English;
+ * plan-text.ts shows them in German.
+ */
+export const START_TASKS: { title: string; due: string; category: Category }[] = [
+  { title: "Get a grammar book (Menschen / Schritte international A1–A2)", due: "2026-12-13", category: "german" },
+  { title: "Find 2–3 regular speaking partners (Discord, Tandem / HelloTalk) who agree to correct you", due: "2026-12-20", category: "german" },
+  { title: "DW A1 placement test", due: "2027-01-07", category: "german" },
+  { title: "Contact 5–10 electricians about a Praktikum (May–June)", due: "2027-01-31", category: "electrical" },
+  { title: "DW A2 placement test", due: "2027-02-11", category: "german" },
+  { title: "Book the Goethe B1 exam (3–4 May 2027)", due: "2027-02-15", category: "german" },
+  { title: "First full B1 mock under time (note the score of each module)", due: "2027-03-06", category: "german" },
+  { title: "Confirm the Praktikum dates", due: "2027-03-31", category: "electrical" },
+  { title: "Register for Goethe B2 (7–8 July) when registration opens on 24 May", due: "2027-05-24", category: "german" },
+];
+
+/**
+ * The starting goals. A goal with a setting takes its date from that setting (used elsewhere too,
+ * e.g. the Nicos Weg pace and the AI coach), so there is one place to change it: the goal.
+ * progress "nicos": the goal shows the Nicos Weg lesson count.
+ */
+export const START_GOALS: { title: string; setting: string; progress?: "nicos" }[] = [
+  { title: "Finish Nicos Weg (A1–B1)", setting: "nicos_target_date", progress: "nicos" },
+  { title: "Pass the Goethe B1 exam", setting: "b1_exam_date" },
+  { title: "Pass the Goethe B2 exam", setting: "b2_exam_date" },
+  { title: "Start the Ausbildung", setting: "ausbildung_start" },
+];
 
 // Study categories used by the timer and the daily plan.
 export const STUDY_CATEGORIES = [

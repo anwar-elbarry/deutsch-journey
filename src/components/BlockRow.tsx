@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { deleteBlock, logBlockTime, updateBlock } from "@/app/actions";
 import { formatDate, formatMinutes } from "@/lib/dates";
@@ -15,11 +16,13 @@ interface Props {
   logged: number;
   /** Minutes from the timer or the vocabulary trainer that count for this block. */
   fromTimer: number;
+  /** The tool for this block, e.g. the vocabulary trainer. */
+  link?: { href: string; label: string };
   date: string;
   categories: { key: string; label: string }[];
 }
 
-export default function BlockRow({ block, logged, fromTimer, date, categories }: Props) {
+export default function BlockRow({ block, logged, fromTimer, date, categories, link }: Props) {
   const { t, lang } = useT();
   const [pending, start] = useTransition();
   const [value, setValue] = useState(logged > 0 ? String(Math.round(logged)) : "");
@@ -110,6 +113,11 @@ export default function BlockRow({ block, logged, fromTimer, date, categories }:
           </span>
         </div>
         {block.detail && <div className="small muted">{blockDetail(lang, block.detail)}</div>}
+        {link && (
+          <Link href={link.href} className="small block-link">
+            → {link.label}
+          </Link>
+        )}
         <div className="suggested">
           {t("today.suggested", { time: formatMinutes(suggested) })}
           {block.days !== "1234567" && (

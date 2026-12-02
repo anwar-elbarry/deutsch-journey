@@ -3,19 +3,18 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { applyTaskList, getDb, insertPlan, NOW, syncAutoTasks } from "@/lib/db";
+import { getDb, insertPlan, NOW } from "@/lib/db";
 import { addDays, today } from "@/lib/dates";
 import { AUTH_COOKIE, checkPassword, requireAuth, sessionToken } from "@/lib/auth";
 import { correctGerman, CorrectionError, hasApiKey, openRouterKey } from "@/lib/ai";
 import { checkKey, listModels, type KeyCheck } from "@/lib/openrouter";
 import { getT } from "@/lib/lang";
 import { deleteSetting, getSettings, setSetting } from "@/lib/queries";
-import { AUTO_KEYS, DEFAULT_SETTINGS, PLAN_BLOCKS, STUDY_CATEGORIES } from "@/lib/seed";
+import { DEFAULT_SETTINGS, PLAN_BLOCKS, STUDY_CATEGORIES } from "@/lib/seed";
 import { findWritingTask } from "@/lib/content/writing-tasks";
 import { addWord } from "@/lib/vocab";
 
 const CATEGORY_KEYS = new Set<string>(STUDY_CATEGORIES.map((c) => c.key));
-const TASK_CATEGORIES = new Set(["german", "electrical", "applications", "visa"]);
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const MODEL_ID_RE = /^[A-Za-z0-9._:/-]+$/;
 
@@ -63,7 +62,6 @@ export async function logBlockTime(blockId: number, date: string, minutes: numbe
         VALUES (${date}, ${block.category}, ${rounded}, ${`Plan: ${block.activity} #${blockId}`}, ${blockId})`;
     }
   });
-  await syncAutoTasks();
   refreshAll();
 }
 
@@ -126,7 +124,6 @@ export async function logLessons(count: number) {
   if (!Number.isInteger(count) || count === 0 || Math.abs(count) > 20) return;
   const sql = await getDb();
   await sql`INSERT INTO lesson_log (date, count) VALUES (${today()}, ${count})`;
-  await syncAutoTasks();
   refreshAll();
 }
 
@@ -148,7 +145,6 @@ export async function setLessonsForDays(entries: { date: string; count: number }
       if (e.count > 0) await tx`INSERT INTO lesson_log (date, count) VALUES (${e.date}, ${e.count})`;
     }
   });
-  await syncAutoTasks();
   refreshAll();
 }
 
@@ -160,7 +156,6 @@ export async function logSession(category: string, minutes: number, note = "") {
   await sql`
     INSERT INTO sessions (date, category, minutes, note)
     VALUES (${today()}, ${category}, ${Math.round(minutes * 10) / 10}, ${note.slice(0, 200)})`;
-  await syncAutoTasks();
   refreshAll();
 }
 
@@ -173,54 +168,40 @@ export async function deleteSession(id: number) {
   if (!Number.isInteger(id)) return;
   const sql = await getDb();
   await sql`DELETE FROM sessions WHERE id = ${id}`;
-  await syncAutoTasks();
   refreshAll();
 }
 
 // ---------- tasks ----------
 /** Replaces the open milestones with the list that matches the current plan. Done tasks and your own tasks stay. */
-export async function updateTaskList() {
-  await requireAuth();
-  const sql = await getDb();
-  await sql.begin((tx) => applyTaskList(tx));
-  refreshAll();
-}
-
 export async function addTask(form: FormData) {
   await requireAuth();
-  const title = str(form, "title");
-  const phase = str(form, "phase") || null;
-  const category = str(form, "category");
+  const title = str(form, "title").slice(0, 300);
   const due = str(form, "due");
-  if (!title || !TASK_CATEGORIES.has(category)) return;
+  if (!title) return;
   const sql = await getDb();
+  // sort 99: your own task (kept when the starting list changes).
   await sql`
-    INSERT INTO tasks (title, phase_key, category, due_date, checkpoint, sort)
-    VALUES (${title.slice(0, 300)}, (SELECT key FROM phases WHERE key = ${phase}), ${category},
-            ${DATE_RE.test(due) ? due : null}, ${form.get("checkpoint") ? 1 : 0}, 99)`;
+    INSERT INTO tasks (title, category, due_date, sort)
+    VALUES (${title}, 'german', ${DATE_RE.test(due) ? due : null}, 99)`;
   refreshAll();
 }
 
-export async function setTaskStatus(id: number, status: "todo" | "doing" | "done") {
+export async function updateTask(id: number, title: string, due: string) {
   await requireAuth();
-  if (!Number.isInteger(id) || !["todo", "doing", "done"].includes(status)) return;
+  const clean = title.trim().slice(0, 300);
+  if (!Number.isInteger(id) || !clean) return;
   const sql = await getDb();
-  // Ticking or unticking by hand takes over from the automatic check; "in progress" does not.
+  await sql`UPDATE tasks SET title = ${clean}, due_date = ${DATE_RE.test(due) ? due : null} WHERE id = ${id}`;
+  refreshAll();
+}
+
+export async function setTaskDone(id: number, done: boolean) {
+  await requireAuth();
+  if (!Number.isInteger(id)) return;
+  const sql = await getDb();
   await sql`
-    UPDATE tasks SET status = ${status}, done_at = ${status === "done" ? sql.unsafe(NOW) : null},
-      auto = ${status === "doing" ? sql`auto` : null}
+    UPDATE tasks SET status = ${done ? "done" : "todo"}, done_at = ${done ? sql.unsafe(NOW) : null}
     WHERE id = ${id}`;
-  refreshAll();
-}
-
-/** Undo of a tick: puts back the earlier status and, for an automatic milestone, its automatic check. */
-export async function undoTaskStatus(id: number, status: "todo" | "doing", auto: string | null) {
-  await requireAuth();
-  if (!Number.isInteger(id) || !["todo", "doing"].includes(status)) return;
-  const key = auto && (AUTO_KEYS as readonly string[]).includes(auto) ? auto : null;
-  const sql = await getDb();
-  await sql`UPDATE tasks SET status = ${status}, done_at = NULL, auto = ${key} WHERE id = ${id}`;
-  await syncAutoTasks();
   refreshAll();
 }
 
@@ -229,6 +210,50 @@ export async function deleteTask(id: number) {
   if (!Number.isInteger(id)) return;
   const sql = await getDb();
   await sql`DELETE FROM tasks WHERE id = ${id}`;
+  refreshAll();
+}
+
+// ---------- goals ----------
+export async function addGoal(form: FormData) {
+  await requireAuth();
+  const title = str(form, "title").slice(0, 200);
+  const date = str(form, "date");
+  if (!title) return;
+  const sql = await getDb();
+  await sql`
+    INSERT INTO goals (title, target_date, sort)
+    VALUES (${title}, ${DATE_RE.test(date) ? date : null}, (SELECT COALESCE(MAX(sort), 0) + 1 FROM goals))`;
+  refreshAll();
+}
+
+export async function updateGoal(id: number, title: string, date: string) {
+  await requireAuth();
+  const clean = title.trim().slice(0, 200);
+  if (!Number.isInteger(id) || !clean) return;
+  const sql = await getDb();
+  const [goal] = await sql<{ setting_key: string | null }[]>`SELECT setting_key FROM goals WHERE id = ${id}`;
+  if (!goal) return;
+  await sql`UPDATE goals SET title = ${clean} WHERE id = ${id}`;
+  if (!DATE_RE.test(date) && date !== "") return;
+  // A goal linked to a setting keeps its date there, where the rest of the app reads it.
+  if (goal.setting_key && DATE_RE.test(date)) await setSetting(goal.setting_key, date);
+  else await sql`UPDATE goals SET target_date = ${DATE_RE.test(date) ? date : null} WHERE id = ${id}`;
+  refreshAll();
+}
+
+export async function setGoalDone(id: number, done: boolean) {
+  await requireAuth();
+  if (!Number.isInteger(id)) return;
+  const sql = await getDb();
+  await sql`UPDATE goals SET done = ${done ? 1 : 0} WHERE id = ${id}`;
+  refreshAll();
+}
+
+export async function deleteGoal(id: number) {
+  await requireAuth();
+  if (!Number.isInteger(id)) return;
+  const sql = await getDb();
+  await sql`DELETE FROM goals WHERE id = ${id}`;
   refreshAll();
 }
 
@@ -248,7 +273,6 @@ export async function saveSettings(form: FormData) {
     if (key === "ui_language" && v !== "de" && v !== "en") continue;
     if (v) await setSetting(key, v.slice(0, 100));
   }
-  await syncAutoTasks();
   refreshAll();
 }
 

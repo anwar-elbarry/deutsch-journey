@@ -135,6 +135,13 @@ const DETAIL_DE: Record<string, string> = {
   "Something easy and fun in German. Light day.": "Etwas Leichtes und Lustiges auf Deutsch. Leichter Tag.",
 };
 
+const GOAL_DE: Record<string, string> = {
+  "Finish Nicos Weg (A1–B1)": "Nicos Weg abschließen (A1–B1)",
+  "Pass the Goethe B1 exam": "Goethe-Zertifikat B1 bestehen",
+  "Pass the Goethe B2 exam": "Goethe-Zertifikat B2 bestehen",
+  "Start the Ausbildung": "Die Ausbildung beginnen",
+};
+
 const pick = (map: Record<string, string>) => (lang: Lang, text: string) => (lang === "de" ? (map[text] ?? text) : text);
 
 /** A phase name in the interface language. */
@@ -143,6 +150,9 @@ export const phaseName = pick(PHASE_DE);
 export const taskTitle = pick(TASK_DE);
 /** The description of a default plan block in the interface language; your own stay as written. */
 export const blockDetail = pick(DETAIL_DE);
+
+/** A goal of the starting list in the interface language; your own goals stay as written. */
+export const goalTitle = pick(GOAL_DE);
 
 /** For checks: every English text that has a German version. */
 export const PLAN_TEXT_KEYS = { phases: Object.keys(PHASE_DE), tasks: Object.keys(TASK_DE), details: Object.keys(DETAIL_DE) };

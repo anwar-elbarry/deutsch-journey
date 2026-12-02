@@ -1,34 +1,53 @@
 "use client";
 
-import { useOptimistic, useTransition } from "react";
-import { deleteTask, setTaskStatus, undoTaskStatus } from "@/app/actions";
+import { useOptimistic, useState, useTransition } from "react";
+import { deleteTask, setTaskDone, updateTask } from "@/app/actions";
+import { formatDate, weekday } from "@/lib/dates";
+import { taskTitle } from "@/lib/plan-text";
 import type { Task } from "@/lib/queries";
 import { useT } from "./LangProvider";
-import { taskTitle } from "@/lib/plan-text";
 import { showToast } from "./Toaster";
 
-const NEXT: Record<Task["status"], Task["status"]> = { todo: "done", doing: "done", done: "todo" };
-
-export default function TaskRow({
-  task,
-  categoryLabel,
-  overdue,
-  autoHint,
-  showDue,
-}: {
-  task: Task;
-  categoryLabel: string;
-  overdue: boolean;
-  /** When the milestone ticks itself; shown as an "automatic" badge. */
-  autoHint?: string;
-  /** Formatted due date, shown as a badge (the Heute page lists tasks from several phases). */
-  showDue?: string;
-}) {
-  const [pending, start] = useTransition();
-  const [status, setStatus] = useOptimistic(task.status);
+/** One task: tick it, change its title or date, or delete it. */
+export default function TaskRow({ task, today }: { task: Task; today: string }) {
   const { t, lang } = useT();
+  const [pending, start] = useTransition();
+  const [done, setDone] = useOptimistic(task.status === "done");
+  const [editing, setEditing] = useState(false);
   const title = taskTitle(lang, task.title);
-  const done = status === "done";
+  const overdue = !done && !!task.due_date && task.due_date < today;
+
+  const toggle = () =>
+    start(async () => {
+      const next = !done;
+      setDone(next);
+      // Done tasks leave the list, so offer a way back.
+      if (next) showToast({ message: t("tasks.doneToast", { name: title }), action: { label: t("common.undo"), run: () => setTaskDone(task.id, false) } });
+      await setTaskDone(task.id, next);
+    });
+
+  if (editing) {
+    return (
+      <form
+        className="task editing"
+        action={(form) =>
+          start(async () => {
+            await updateTask(task.id, String(form.get("title") ?? ""), String(form.get("due") ?? ""));
+            setEditing(false);
+          })
+        }
+      >
+        <input name="title" defaultValue={title} required autoFocus style={{ flex: 1 }} aria-label={t("tasks.title")} />
+        <input name="due" type="date" defaultValue={task.due_date ?? ""} aria-label={t("tasks.due")} />
+        <button className="primary small" disabled={pending}>
+          {t("common.save")}
+        </button>
+        <button type="button" className="ghost small" onClick={() => setEditing(false)}>
+          {t("common.cancel")}
+        </button>
+      </form>
+    );
+  }
 
   return (
     <div className={`task ${done ? "done" : ""}`}>
@@ -36,52 +55,24 @@ export default function TaskRow({
         className={`check ${done ? "on" : ""}`}
         aria-label={done ? t("today.markNotDone") : t("today.markDone")}
         disabled={pending}
-        onClick={() =>
-          start(async () => {
-            const previous = status;
-            const next = NEXT[previous];
-            setStatus(next);
-            // Done tasks disappear from the list, so offer a way back.
-            if (next === "done") {
-              showToast({
-                message: t("tasks.doneToast", { name: title }),
-                action: { label: t("common.undo"), run: () => undoTaskStatus(task.id, previous === "done" ? "todo" : previous, task.auto) },
-              });
-            }
-            await setTaskStatus(task.id, next);
-          })
-        }
+        onClick={toggle}
       >
         {done ? "✓" : ""}
       </button>
       <div className="title">
-        {task.checkpoint ? "✅ " : ""}
         {title}
-        <div className="row small" style={{ gap: 6, marginTop: 2 }}>
-          <span className="badge">{categoryLabel}</span>
-          {status === "doing" && <span className="badge warn">{t("tasks.inProgress")}</span>}
-          {showDue && <span className={`badge ${overdue ? "bad" : ""}`}>{showDue}</span>}
-          {overdue && !showDue && <span className="badge bad">{t("tasks.overdue")}</span>}
-          {autoHint && <span className="badge ok">⚡ {t("tasks.auto")}</span>}
-        </div>
-        {autoHint && !done && <div className="small muted auto-hint">{autoHint}</div>}
+        {task.due_date && (
+          <div className="small" style={{ marginTop: 2 }}>
+            <span className={`badge ${overdue ? "bad" : ""}`}>
+              {overdue ? `${t("tasks.overdue")} · ` : ""}
+              {weekday(task.due_date, lang)} {formatDate(task.due_date, lang)}
+            </span>
+          </div>
+        )}
       </div>
-      {!done && (
-        <button
-          className="ghost small"
-          disabled={pending}
-          title={status === "doing" ? t("tasks.backToTodo") : t("tasks.markInProgress")}
-          onClick={() =>
-            start(async () => {
-              const next = status === "doing" ? "todo" : "doing";
-              setStatus(next);
-              await setTaskStatus(task.id, next);
-            })
-          }
-        >
-          {status === "doing" ? "⏸" : "▶"}
-        </button>
-      )}
+      <button className="ghost small" disabled={pending} title={t("common.edit")} onClick={() => setEditing(true)}>
+        ✎
+      </button>
       <button
         className="ghost small"
         disabled={pending}
