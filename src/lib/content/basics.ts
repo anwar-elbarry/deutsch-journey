@@ -7,7 +7,7 @@ export interface Noun {
   emoji: string;
   /** Plural with article, e.g. "die Betten". Empty when there is no common plural. */
   plural?: string;
-  /** The word only exists in the plural (die Nudeln). */
+  /** The word only exists in the plural (die Eltern, die Leute). */
   pluralOnly?: boolean;
 }
 
@@ -100,7 +100,7 @@ export const FOOD: Noun[] = [
   n("der Fisch", "fish", "🐟", "die Fische"),
   n("das Hähnchen", "chicken", "🍗", "die Hähnchen"),
   n("der Reis", "rice", "🍚"),
-  pl("die Nudeln", "pasta", "🍝"),
+  n("die Nudel", "noodle (pasta)", "🍝", "die Nudeln"),
   n("die Suppe", "soup", "🍲", "die Suppen"),
   n("der Salat", "salad", "🥗", "die Salate"),
   n("der Kuchen", "cake", "🍰", "die Kuchen"),
@@ -172,11 +172,11 @@ export const CLOTHES: Noun[] = [
   n("das Kleid", "dress", "👗", "die Kleider"),
   n("die Jacke", "jacket", "🧥", "die Jacken"),
   n("der Schuh", "shoe", "👟", "die Schuhe"),
-  pl("die Socken", "socks", "🧦"),
+  n("die Socke", "sock", "🧦", "die Socken"),
   n("die Kappe", "cap", "🧢", "die Kappen"),
   n("der Hut", "hat", "🎩", "die Hüte"),
   n("der Schal", "scarf", "🧣", "die Schals"),
-  pl("die Handschuhe", "gloves", "🧤"),
+  n("der Handschuh", "glove", "🧤", "die Handschuhe"),
   n("die Brille", "glasses", "👓", "die Brillen"),
   n("die Tasche", "bag", "👜", "die Taschen"),
   n("der Rucksack", "backpack", "🎒", "die Rucksäcke"),
@@ -255,19 +255,20 @@ export function timeReadings(h: number, m: number): string[] {
     case 10:
       return [`zehn nach ${hour}`];
     case 15:
-      return [`viertel nach ${hour}`];
+      // "viertel vier" for 3:15 is regional (East and South Germany), like "dreiviertel" below.
+      return [`viertel nach ${hour}`, `viertel ${next}`];
     case 20:
       return [`zwanzig nach ${hour}`, `zehn vor halb ${next}`];
     case 25:
-      return [`fünf vor halb ${next}`];
+      return [`fünf vor halb ${next}`, `fünfundzwanzig nach ${hour}`];
     case 30:
       return [`halb ${next}`];
     case 35:
-      return [`fünf nach halb ${next}`];
+      return [`fünf nach halb ${next}`, `fünfundzwanzig vor ${next}`];
     case 40:
       return [`zwanzig vor ${next}`, `zehn nach halb ${next}`];
     case 45:
-      return [`viertel vor ${next}`, `dreiviertel ${next}`];
+      return [`viertel vor ${next}`, `dreiviertel ${next}`, `drei viertel ${next}`];
     case 50:
       return [`zehn vor ${next}`];
     case 55:
@@ -285,5 +286,5 @@ export function readsTime(h: number, m: number, typed: string): boolean {
     .replace(/^\s*es ist\s+/, "")
     .replace(/\s+/g, " ")
     .trim();
-  return timeReadings(h, m).some((r) => r === clean);
+  return timeReadings(h, m).some((r) => r.toLowerCase() === clean);
 }
