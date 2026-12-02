@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { logSession } from "@/app/actions";
-import { finishVocabSession, gradeCard } from "@/app/learning-actions";
+import { explainAnswer, finishVocabSession, gradeCard, type ExplainResult } from "@/app/learning-actions";
 import { checkAnswer, type Direction, type Reason, type Verdict } from "@/lib/answers";
 import type { MessageKey } from "@/lib/i18n";
 import { schedule, type Grade } from "@/lib/srs";
@@ -42,7 +42,16 @@ function speak(text: string) {
   }
 }
 
-export default function VocabReview({ cards, practice = [] }: { cards: SessionCards; practice?: StudyCard[] }) {
+export default function VocabReview({
+  cards,
+  practice = [],
+  canExplain = false,
+}: {
+  cards: SessionCards;
+  practice?: StudyCard[];
+  /** An AI key is set: wrong answers get an explanation. */
+  canExplain?: boolean;
+}) {
   const { t } = useT();
   const [mode, setMode] = useState<Mode>("both");
   const [queue, setQueue] = useState<StudyCard[] | null>(null); // null = no session running
@@ -50,6 +59,8 @@ export default function VocabReview({ cards, practice = [] }: { cards: SessionCa
   const [practising, setPractising] = useState(false);
   const [input, setInput] = useState("");
   const [verdict, setVerdict] = useState<Verdict | null>(null); // null = still answering
+  // AI explanation of a wrong answer, for the card and answer in `key` (stale answers are ignored).
+  const [explained, setExplained] = useState<{ key: string; result: ExplainResult | null } | null>(null);
   const [score, setScore] = useState({ reviewed: 0, correct: 0 });
   const [finished, setFinished] = useState<{ reviewed: number; correct: number } | null>(null);
   const [dragX, setDragX] = useState(0);
@@ -128,6 +139,20 @@ export default function VocabReview({ cards, practice = [] }: { cards: SessionCa
     },
     [queue, current, score, finish, startTransition, practising],
   );
+
+  // Wrong or almost right: ask the AI why (in the background; moving on is never blocked).
+  useEffect(() => {
+    if (!canExplain || !current || !verdict || verdict.result === "correct") return;
+    const answer = input.trim();
+    if (answer.length < 2) return;
+    const key = `${current.vocab_id}:${current.direction}:${answer.toLowerCase()}`;
+    if (explained?.key === key) return;
+    setExplained({ key, result: null });
+    explainAnswer(current.vocab_id, current.direction, answer)
+      .then((result) => setExplained((prev) => (prev?.key === key ? { key, result } : prev)))
+      .catch(() => setExplained((prev) => (prev?.key === key ? { key, result: { error: "offline" } } : prev)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [verdict, current, canExplain]);
 
   const check = (answer: string) => {
     if (!current || verdict) return;
@@ -360,6 +385,31 @@ export default function VocabReview({ cards, practice = [] }: { cards: SessionCa
               <div className="small">{t("vocab.yourAnswer", { answer: input.trim() })}</div>
             )}
           </div>
+          {verdict.result !== "correct" &&
+            explained &&
+            explained.key === `${current.vocab_id}:${current.direction}:${input.trim().toLowerCase()}` && (
+              <div className="explain-box" aria-live="polite">
+                {explained.result === null ? (
+                  <span className="muted small">💡 {t("vocab.explaining")}</span>
+                ) : "feedback" in explained.result ? (
+                  <>
+                    <div className="row small" style={{ gap: 8 }}>
+                      <strong>💡 {t("vocab.why")}</strong>
+                      <span className={`badge ${explained.result.feedback.kind === "synonym" ? "ok" : explained.result.feedback.kind === "different" ? "bad" : "warn"}`}>
+                        {t(`vocab.kind.${explained.result.feedback.kind}` as MessageKey)}
+                      </span>
+                    </div>
+                    <p className="small">{explained.result.feedback.explanation}</p>
+                    {explained.result.feedback.example && (
+                      <p className="small muted" lang="de">
+                        {explained.result.feedback.example}
+                      </p>
+                    )}
+                    {explained.result.feedback.kind === "synonym" && <p className="small ok-text">{t("vocab.alsoRight")}</p>}
+                  </>
+                ) : null}
+              </div>
+            )}
           <div className="row">
             <button ref={nextRef} className="primary" onClick={() => commit(defaultGrade)}>
               {t("vocab.nextCard")}

@@ -92,6 +92,13 @@ export async function getWords(): Promise<Word[]> {
   }));
 }
 
+/** One word with its English, Arabic, alternatives and example. */
+export async function getWordData(id: number): Promise<WordData | undefined> {
+  const sql = await getDb();
+  const [row] = await sql<VocabRow[]>`SELECT * FROM vocab WHERE id = ${id}`;
+  return row ? toWordData(row) : undefined;
+}
+
 /** German entries already in the list, to avoid creating the same card twice. */
 export async function existingGerman(): Promise<string[]> {
   const sql = await getDb();

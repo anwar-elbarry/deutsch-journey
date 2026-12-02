@@ -15,6 +15,8 @@ import {
   REVIEW_TASK_CATEGORIES,
   type CardFocus,
   type CardSource,
+  explainVocabAnswer,
+  type AnswerFeedback,
 } from "@/lib/ai-learning";
 import { DIRECTIONS, type Direction, type WordData } from "@/lib/answers";
 import {
@@ -32,7 +34,7 @@ import {
 import { getT } from "@/lib/lang";
 import { currentPhase, getPhases, getSettings, getWritings } from "@/lib/queries";
 import { GRADES, type Grade } from "@/lib/srs";
-import { addWord, deleteWord, existingGerman, reviewCard, updateWord, type NewWord } from "@/lib/vocab";
+import { addWord, deleteWord, existingGerman, getWordData, reviewCard, updateWord, type NewWord } from "@/lib/vocab";
 
 export interface ActionState {
   error?: string;
@@ -167,6 +169,31 @@ export async function removeWord(id: number) {
   if (!Number.isInteger(id)) return;
   await deleteWord(id);
   refreshAll();
+}
+
+export type ExplainResult = { feedback: AnswerFeedback } | { error: string };
+
+/** Why a vocabulary answer was wrong (AI), saved per card and answer so the same mistake needs no new AI call. */
+export async function explainAnswer(vocabId: number, direction: Direction, given: string): Promise<ExplainResult> {
+  await requireAuth();
+  const answer = String(given ?? "").replace(/\s+/g, " ").trim().slice(0, 120);
+  if (!Number.isInteger(vocabId) || !DIRECTIONS.includes(direction) || answer.length < 2) return { error: "invalid" };
+  if (!(await hasApiKey())) return { error: NO_KEY };
+  const key = `${vocabId}:${direction}:${answer.toLowerCase()}`;
+  const sql = await getDb();
+  const [cached] = await sql<{ payload: string }[]>`SELECT payload FROM vocab_feedback WHERE cache_key = ${key}`;
+  if (cached) return { feedback: JSON.parse(cached.payload) as AnswerFeedback };
+  const word = await getWordData(vocabId);
+  if (!word) return { error: "invalid" };
+  try {
+    const feedback = await explainVocabAnswer({ word, direction, given: answer });
+    await sql`
+      INSERT INTO vocab_feedback (cache_key, vocab_id, payload) VALUES (${key}, ${vocabId}, ${JSON.stringify(feedback)})
+      ON CONFLICT (cache_key) DO NOTHING`;
+    return { feedback };
+  } catch (error) {
+    return { error: error instanceof AiError ? error.message : "The explanation could not be loaded." };
+  }
 }
 
 export async function gradeCard(vocabId: number, direction: Direction, grade: Grade) {

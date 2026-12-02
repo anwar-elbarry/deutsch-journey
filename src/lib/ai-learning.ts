@@ -189,3 +189,59 @@ export async function generateWeeklyReview(stats: WeekStats, currentPhase: strin
     actions: r.actions.slice(0, 3).map((a) => ({ ...a, added: false })),
   };
 }
+
+// =====================================================================
+// Vocabulary trainer: why an answer was wrong
+// =====================================================================
+
+export const FEEDBACK_KINDS = ["synonym", "close", "form", "different"] as const;
+export type FeedbackKind = (typeof FEEDBACK_KINDS)[number];
+
+const FeedbackSchema = z.object({
+  kind: z
+    .enum(FEEDBACK_KINDS)
+    .describe(
+      "synonym: the learner's answer is just as correct for this card. close: related meaning but a different nuance or use. form: the right word in a wrong form (article, plural, ending, spelling, umlaut). different: a different meaning.",
+    ),
+  explanation: z
+    .string()
+    .describe("2-3 short sentences: what the learner's answer means, how it differs from the expected answer, and when to use each."),
+  example: z.string().describe("One short German example sentence that uses the expected answer, with its translation in brackets."),
+});
+
+export interface AnswerFeedback {
+  kind: FeedbackKind;
+  explanation: string;
+  example: string;
+}
+
+/** Explains the difference between the expected answer of a card and what the learner typed. */
+export async function explainVocabAnswer(opts: {
+  word: WordData;
+  direction: "de_en" | "en_de";
+  given: string;
+}): Promise<AnswerFeedback> {
+  const profile = await learnerProfile();
+  const { word, direction, given } = opts;
+  const toGerman = direction === "en_de";
+  const system = [
+    "You are a friendly German teacher. The learner is reviewing vocabulary flashcards and gave an answer that the app did not accept.",
+    ...learnerLines(profile),
+    "Compare the learner's answer with the expected answer. Say what the learner's answer means, how it differs, and when each is used.",
+    "If the learner's answer is equally correct for this card, say so clearly (kind = synonym).",
+    "If it is the right word in a wrong form, name exactly what is wrong (article, plural, ending, spelling, umlaut, capital letter).",
+    "Be short and encouraging, at most 3 short sentences. Do not repeat the whole card. Use the explanation language for the explanation; German words stay in German.",
+  ].join("\n");
+  const user = [
+    `Card direction: ${toGerman ? "English (+ Arabic) shown, the learner types German" : "German shown, the learner types English"}.`,
+    `German: ${word.german}${word.plural ? ` (plural: ${word.plural})` : ""}`,
+    `English: ${word.english}${word.alternatives.length ? ` (also accepted: ${word.alternatives.join(", ")})` : ""}`,
+    word.arabic ? `Arabic: ${word.arabic}` : "",
+    word.example ? `Example on the card: ${word.example}` : "",
+    `Expected answer: ${toGerman ? word.german : word.english}`,
+    `The learner answered: ${given}`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+  return generateStructured({ schema: FeedbackSchema, name: "vocab_feedback", system, user });
+}

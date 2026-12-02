@@ -443,6 +443,16 @@ const M = {
     en: "Words you've already studied, hardest first. It doesn't count: when the cards come back stays the same.",
   },
   "vocab.practiceBadge": { de: "Übung (zählt nicht)", en: "Practice (doesn't count)" },
+  "vocab.explaining": { de: "Erklärung kommt …", en: "Getting an explanation…" },
+  "vocab.why": { de: "Warum?", en: "Why?" },
+  "vocab.kind.synonym": { de: "Auch richtig", en: "Also right" },
+  "vocab.kind.close": { de: "Fast: andere Nuance", en: "Close: different nuance" },
+  "vocab.kind.form": { de: "Richtiges Wort, falsche Form", en: "Right word, wrong form" },
+  "vocab.kind.different": { de: "Andere Bedeutung", en: "Different meaning" },
+  "vocab.alsoRight": {
+    de: "Deine Antwort passt hier auch. Klick auf „Ich hatte recht“.",
+    en: "Your answer works here too. Click “I was right”.",
+  },
   "vocab.start": { de: "Los geht's ({n} Karten)", en: "Start ({n} cards)" },
   "vocab.nothingDue": {
     de: "Nichts fällig. 🎉 Come back tomorrow, or add new words below.",

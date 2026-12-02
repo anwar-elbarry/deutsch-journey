@@ -41,7 +41,7 @@ export default async function VocabPage() {
       </div>
 
       <div className="grid grid-2 mt">
-        <VocabReview cards={cards} practice={practice} />
+        <VocabReview cards={cards} practice={practice} canExplain={hasKey} />
         <VocabCreate hasKey={hasKey} />
       </div>
 
