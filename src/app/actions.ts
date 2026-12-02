@@ -10,7 +10,8 @@ import { correctGerman, CorrectionError, hasApiKey, openRouterKey } from "@/lib/
 import { checkKey, listModels, type KeyCheck } from "@/lib/openrouter";
 import { getT } from "@/lib/lang";
 import { deleteSetting, getSettings, setSetting } from "@/lib/queries";
-import { DEFAULT_SETTINGS, PLAN_BLOCKS, STUDY_CATEGORIES } from "@/lib/seed";
+import { AUTO_KEYS, DEFAULT_SETTINGS, PLAN_BLOCKS, STUDY_CATEGORIES } from "@/lib/seed";
+import { findWritingTask } from "@/lib/content/writing-tasks";
 import { addWord } from "@/lib/vocab";
 
 const CATEGORY_KEYS = new Set<string>(STUDY_CATEGORIES.map((c) => c.key));
@@ -204,9 +205,22 @@ export async function setTaskStatus(id: number, status: "todo" | "doing" | "done
   await requireAuth();
   if (!Number.isInteger(id) || !["todo", "doing", "done"].includes(status)) return;
   const sql = await getDb();
+  // Ticking or unticking by hand takes over from the automatic check; "in progress" does not.
   await sql`
-    UPDATE tasks SET status = ${status}, done_at = ${status === "done" ? sql.unsafe(NOW) : null}, auto = NULL
+    UPDATE tasks SET status = ${status}, done_at = ${status === "done" ? sql.unsafe(NOW) : null},
+      auto = ${status === "doing" ? sql`auto` : null}
     WHERE id = ${id}`;
+  refreshAll();
+}
+
+/** Undo of a tick: puts back the earlier status and, for an automatic milestone, its automatic check. */
+export async function undoTaskStatus(id: number, status: "todo" | "doing", auto: string | null) {
+  await requireAuth();
+  if (!Number.isInteger(id) || !["todo", "doing"].includes(status)) return;
+  const key = auto && (AUTO_KEYS as readonly string[]).includes(auto) ? auto : null;
+  const sql = await getDb();
+  await sql`UPDATE tasks SET status = ${status}, done_at = NULL, auto = ${key} WHERE id = ${id}`;
+  await syncAutoTasks();
   refreshAll();
 }
 
@@ -319,8 +333,9 @@ export async function submitWriting(_prev: CorrectState, form: FormData): Promis
   const text = str(form, "text");
   const topic = str(form, "topic");
   if (text.length < 3) return { error: (await getT()).t("write.empty") };
-  if (text.length > 4000) return { error: "Text is too long (max 4,000 characters)." };
-  if (!(await hasApiKey())) return { error: "No API key set. Add your OpenRouter key in the settings." };
+  if (text.length > 4000) return { error: (await getT()).t("write.tooLong") };
+  if (!(await hasApiKey())) return { error: (await getT()).t("write.needKey") };
+  const examTask = findWritingTask(str(form, "task_id"));
 
   let targetWords: string[] = [];
   try {
@@ -336,6 +351,7 @@ export async function submitWriting(_prev: CorrectState, form: FormData): Promis
       text,
       topic,
       targetWords,
+      examTask,
       level: settings.current_level || "A1",
       explanationLanguage: settings.explanation_language || "English",
     });
@@ -352,12 +368,18 @@ export async function submitWriting(_prev: CorrectState, form: FormData): Promis
       }
       return id;
     });
-    for (const w of c.new_words.slice(0, 5)) await addWord(w, "correction", writingId);
+    // The correction is saved: a failed word must not show an error, or the text would be sent again
+    // and its mistakes counted twice.
+    try {
+      for (const w of c.new_words.slice(0, 5)) await addWord(w, "correction", writingId);
+    } catch (error) {
+      console.error(error);
+    }
     refreshAll();
     return { writingId };
   } catch (error) {
     if (error instanceof CorrectionError) return { error: error.message };
     console.error(error);
-    return { error: "Something went wrong while correcting. Check the server logs." };
+    return { error: (await getT()).t("write.failed") };
   }
 }

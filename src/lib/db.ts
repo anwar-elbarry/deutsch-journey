@@ -307,7 +307,9 @@ export async function syncAutoTasksWith(tx: Sql | Tx) {
       (SELECT value FROM settings WHERE key = 'nicos_total_lessons') AS total,
       (SELECT COUNT(*)::int FROM vocab) AS words,
       (SELECT COUNT(*)::int FROM vocab_reviews) AS reviews,
-      (SELECT COUNT(*)::int FROM sessions WHERE category = 'pruefung' AND minutes >= 120) AS mocks`;
+      -- A mock counts when one day has 2 h or more of exam practice, even if it was logged in parts.
+      (SELECT COUNT(*)::int FROM (
+         SELECT date FROM sessions WHERE category = 'pruefung' GROUP BY date HAVING SUM(minutes) >= 120) m) AS mocks`;
   const total = Number(s.total) > 0 ? Number(s.total) : 228;
   const done = Math.max(0, Math.round(Number(s.before) || 0)) + s.lessons;
   const ends = nicosLevelEnds(total);

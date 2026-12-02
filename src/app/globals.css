@@ -499,3 +499,6 @@ label.day-toggle input:focus-visible + span { outline: 2px solid var(--action-bl
 .explain-box p { margin: 6px 0 0; }
 .ok-text { color: var(--ok); font-weight: 600; }
 .order-end { font-size: 20px; font-weight: 600; color: var(--muted); margin-left: auto; }
+
+/* Writing: exam task card */
+.exam-task { border-radius: 14px; padding: 12px 14px; background: var(--surface-2); }

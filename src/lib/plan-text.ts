@@ -43,14 +43,14 @@ const TASK_DE: Record<string, string> = {
     "B1-Zertifikat erhalten + entscheiden, ob EGT das Richtige für dich ist",
   "Electrical Praktikum (4 weeks)": "Praktikum Elektrotechnik (4 Wochen)",
   "Get a signed Praktikum certificate listing your tasks":
-    "Unterschriebene Praktikumsbescheinigung mit deinen Aufgaben holen",
+    "Unterschriebene Praktikumsbescheinigung mit Tätigkeitsbeschreibung einholen",
   "Take the Goethe B2 exam (7–8 July 2027)": "Goethe-B2-Prüfung ablegen (7.–8. Juli 2027)",
   // Phase 4
   "Jobbörse email alert (EGT, Betriebstechnik, Automatisierung)":
     "Jobbörse: E-Mail-Benachrichtigung einrichten (EGT, Betriebstechnik, Automatisierung)",
   "German CV (Elektroniker version + FI version)": "Deutscher Lebenslauf (Version Elektroniker + Version FI)",
   "B2 result (about 3 weeks after the exam); if a module failed, rebook only that module":
-    "B2-Ergebnis (etwa 3 Wochen nach der Prüfung); wenn ein Modul nicht bestanden ist, nur dieses Modul neu buchen",
+    "B2-Ergebnis (etwa 3 Wochen nach der Prüfung); falls ein Modul nicht bestanden wurde, nur dieses Modul neu buchen",
   "Apply for an official evaluation of the Bac (Zeugnisanerkennungsstelle)":
     "Offizielle Bewertung des Bac beantragen (Zeugnisanerkennungsstelle)",
   "Cover letters: EGT / Betriebstechnik / FI": "Anschreiben: EGT / Betriebstechnik / FI",
@@ -68,17 +68,18 @@ const TASK_DE: Record<string, string> = {
   "Interview answers prepared and practised out loud (10 common questions)":
     "Antworten für das Vorstellungsgespräch vorbereitet und laut geübt (10 häufige Fragen)",
   "Only if the July B2 was not passed: retake in September / October":
-    "Nur wenn B2 im Juli nicht bestanden ist: Wiederholung im September / Oktober",
+    "Nur falls die B2-Prüfung im Juli nicht bestanden wurde: Wiederholung im September / Oktober",
   "At least 3–5 interviews": "Mindestens 3–5 Vorstellungsgespräche",
   "150+ applications (60% EGT / 30% BT-AT / 10% FISI)": "150+ Bewerbungen (60 % EGT / 30 % BT-AT / 10 % FISI)",
   "Contract signed": "Vertrag unterschrieben",
   // Phase 6
   "Employer starts the fast-track procedure (beschleunigtes Fachkräfteverfahren)":
-    "Der Arbeitgeber startet das beschleunigte Fachkräfteverfahren",
+    "Der Arbeitgeber leitet das beschleunigte Fachkräfteverfahren ein",
   "Certified translations": "Beglaubigte Übersetzungen",
-  "Blocked account (Sperrkonto) if pay is under €1,048 a month":
-    "Sperrkonto, falls die Vergütung unter 1.048 € im Monat liegt",
-  "Visa appointment in Rabat (Auslandsportal → TLScontact)": "Visumtermin in Rabat (Auslandsportal → TLScontact)",
+  "Blocked account (Sperrkonto) if the training pay is below the amount the embassy requires (check the current figure in early 2028)":
+    "Sperrkonto, falls die Ausbildungsvergütung unter dem Betrag liegt, den die Botschaft verlangt (aktuellen Betrag Anfang 2028 prüfen)",
+  "Visa appointment at the embassy in Rabat (fast-track procedure: about 3 weeks after the pre-approval)":
+    "Visumtermin bei der Botschaft in Rabat (beschleunigtes Verfahren: etwa 3 Wochen nach der Vorabzustimmung)",
   "Find housing (ask the employer for help)": "Wohnung finden (den Arbeitgeber um Hilfe bitten)",
   "International driving permit": "Internationaler Führerschein",
   "Ausbildung starts 🎉": "Die Ausbildung beginnt 🎉",

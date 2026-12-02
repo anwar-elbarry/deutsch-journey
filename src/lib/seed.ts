@@ -27,7 +27,7 @@ export interface PhaseSeed {
 }
 
 /** Bump when PHASES changes: the Tasks page then offers to update the task list. */
-export const TASKS_VERSION = "4";
+export const TASKS_VERSION = "5";
 
 // Phases follow the weekly plan: Dec–Feb A1 → A2, March to the B1 exam on 3–4 May 2027,
 // B2 until the exam on 7–8 July 2027, then applications. Nicos Weg dates follow the weekly plan from 1 Dec:
@@ -116,9 +116,10 @@ export const PHASES: PhaseSeed[] = [
     end: "2028-08-31",
     tasks: [
       { title: "Employer starts the fast-track procedure (beschleunigtes Fachkräfteverfahren)", category: "visa", due: "2028-03-31" },
-      { title: "Certified translations", category: "visa", due: "2028-04-15" },
-      { title: "Blocked account (Sperrkonto) if pay is under €1,048 a month", category: "visa", due: "2028-04-30" },
-      { title: "Visa appointment in Rabat (Auslandsportal → TLScontact)", category: "visa", due: "2028-05-15" },
+      // The employer needs the documents (with translations) to start the fast-track procedure.
+      { title: "Certified translations", category: "visa", due: "2028-03-15" },
+      { title: "Blocked account (Sperrkonto) if the training pay is below the amount the embassy requires (check the current figure in early 2028)", category: "visa", due: "2028-04-30", replaces: ["Blocked account (Sperrkonto) if pay is under €1,048 a month"] },
+      { title: "Visa appointment at the embassy in Rabat (fast-track procedure: about 3 weeks after the pre-approval)", category: "visa", due: "2028-05-15", replaces: ["Visa appointment in Rabat (Auslandsportal → TLScontact)"] },
       { title: "Find housing (ask the employer for help)", category: "visa", due: "2028-07-15" },
       { title: "International driving permit", category: "visa", due: "2028-07-15" },
       { title: "Ausbildung starts 🎉", category: "visa", due: "2028-08-01", checkpoint: true },

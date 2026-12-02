@@ -1,7 +1,7 @@
 "use client";
 
 import { useOptimistic, useTransition } from "react";
-import { deleteTask, setTaskStatus } from "@/app/actions";
+import { deleteTask, setTaskStatus, undoTaskStatus } from "@/app/actions";
 import type { Task } from "@/lib/queries";
 import { useT } from "./LangProvider";
 import { taskTitle } from "@/lib/plan-text";
@@ -45,7 +45,7 @@ export default function TaskRow({
             if (next === "done") {
               showToast({
                 message: t("tasks.doneToast", { name: title }),
-                action: { label: t("common.undo"), run: () => setTaskStatus(task.id, previous) },
+                action: { label: t("common.undo"), run: () => undoTaskStatus(task.id, previous === "done" ? "todo" : previous, task.auto) },
               });
             }
             await setTaskStatus(task.id, next);

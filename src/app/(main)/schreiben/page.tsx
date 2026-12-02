@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requirePage } from "@/lib/auth";
 import { hasApiKey } from "@/lib/ai";
+import { dayOf, daysBetween, formatDate, today } from "@/lib/dates";
 import { mistakeLabel } from "@/lib/i18n";
 import { getT } from "@/lib/lang";
 import { getSettings, getWriting, getWritings, mistakeStats, mistakesFor, vocabCount } from "@/lib/queries";
@@ -25,6 +26,8 @@ const TOPICS = [
   "Erzähl von einer Reise, die du gemacht hast.",
 ];
 
+const LANGUAGE_DE: Record<string, string> = { English: "Englisch", French: "Französisch", Arabic: "Arabisch", German: "Deutsch" };
+
 export default async function WritingPage({ searchParams }: { searchParams: Promise<{ id?: string }> }) {
   await requirePage();
   const { t, lang } = await getT();
@@ -38,13 +41,16 @@ export default async function WritingPage({ searchParams }: { searchParams: Prom
   const wordCount = await vocabCount();
   const practise = await wordsToPractise(15);
   const statMax = Math.max(1, ...stats.map((s) => s.n));
-  const topic = TOPICS[new Date().getDate() % TOPICS.length];
+  // A new topic every day (in the app's time zone), going through the whole list.
+  const topic = TOPICS[daysBetween("2026-01-01", today()) % TOPICS.length];
+  const explanationLanguage = settings.explanation_language || "English";
+  const languageName = lang === "de" ? (LANGUAGE_DE[explanationLanguage] ?? explanationLanguage) : explanationLanguage;
 
   return (
     <>
       <div className="page-head">
         <h1>{t("nav.writing")}</h1>
-        <p>{t("write.subtitle", { language: settings.explanation_language || "English" })}</p>
+        <p>{t("write.subtitle", { language: languageName })}</p>
       </div>
 
       {!hasKey && (
@@ -67,7 +73,11 @@ export default async function WritingPage({ searchParams }: { searchParams: Prom
                 <span className="badge gold">≈ {selected.cefr}</span>
               </div>
               <p>{selected.summary}</p>
-              {selected.topic && <p className="small muted">{t("write.topicLabel", { topic: selected.topic })}</p>}
+              {selected.topic && (
+                <p className="small muted" lang="de" style={{ whiteSpace: "pre-line" }}>
+                  {t("write.topicLabel", { topic: selected.topic })}
+                </p>
+              )}
               <h3 className="mt">{t("write.yourText")}</h3>
               <div className="diff-box">{selected.original}</div>
               <h3 className="mt">{t("write.corrected")}</h3>
@@ -146,7 +156,7 @@ export default async function WritingPage({ searchParams }: { searchParams: Prom
                     {w.original.slice(0, 60)}
                   </span>
                   <span className="muted">
-                    {w.created_at.slice(0, 10)} · {w.cefr}
+                    {formatDate(dayOf(w.created_at), lang)} · {w.cefr}
                   </span>
                 </Link>
               ))

@@ -1,4 +1,5 @@
 import "server-only";
+import type { WritingTask } from "./content/writing-tasks";
 import { z } from "zod";
 import { getSecret, getSettings } from "./queries";
 
@@ -204,8 +205,10 @@ const CorrectionSchema = z.object({
 export type Correction = z.infer<typeof CorrectionSchema>;
 
 export async function correctGerman(
-  opts: { text: string; topic?: string; targetWords?: string[] } & LearnerProfile,
+  opts: { text: string; topic?: string; targetWords?: string[]; examTask?: WritingTask } & LearnerProfile,
 ): Promise<Correction> {
+  const task = opts.examTask;
+  const words = opts.text.trim() ? opts.text.trim().split(/\s+/).length : 0;
   const system = [
     "You are a patient German teacher correcting short daily writing exercises.",
     ...learnerLines(opts),
@@ -217,6 +220,13 @@ export async function correctGerman(
       ? [
           `The learner was asked to use these vocabulary words: ${opts.targetWords.join(", ")}.`,
           "End the summary with one short sentence saying which of them were used, and whether correctly (article, form, meaning). Do not list them as errors unless they are used wrongly.",
+        ]
+      : []),
+    ...(task
+      ? [
+          `This is a Goethe-Zertifikat ${task.exam} Schreiben task, Teil ${task.part}: ${task.type.en}, about ${task.words} words, register ${task.register === "Sie" ? "formal (Sie)" : "informal (du)"}. The situation and its content points are given as the topic.`,
+          `Besides language errors, judge task fulfilment as Goethe examiners do: every content point covered, the right register used consistently, a fitting greeting and closing, sentences linked with connectors, and a length close to ${task.words} words (the text has ${words} words).`,
+          "Start the summary with one or two sentences on task fulfilment and name every missing content point. A wrong register (du instead of Sie, or the reverse) is an error in the category Wortwahl.",
         ]
       : []),
   ].join("\n");

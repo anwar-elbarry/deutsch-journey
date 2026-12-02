@@ -1,5 +1,5 @@
 import { requirePage } from "@/lib/auth";
-import { formatDate, today } from "@/lib/dates";
+import { formatDate, today, weekday } from "@/lib/dates";
 import { TASK_CATEGORY_KEYS, taskCategoryLabel } from "@/lib/i18n";
 import { getT } from "@/lib/lang";
 import { phaseName } from "@/lib/plan-text";
@@ -30,6 +30,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
       task={task}
       categoryLabel={taskCategoryLabel(lang, task.category)}
       overdue={!!task.due_date && task.due_date < d0 && task.status !== "done"}
+      showDue={task.due_date ? `${weekday(task.due_date, lang)} ${formatDate(task.due_date, lang)}` : undefined}
       autoHint={autoHint(t, task.auto, nicosTotal)}
     />
   );
@@ -102,7 +103,12 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
           <details
             key={p.key}
             className="phase card"
-            open={isCurrent || (!past && p.done < p.total && p.sort <= (current?.sort ?? 0) + 1)}
+            // Past phases stay open while they still have overdue tasks.
+            open={
+              isCurrent ||
+              list.some((x) => x.status !== "done" && !!x.due_date && x.due_date < d0) ||
+              (!past && p.done < p.total && p.sort <= (current?.sort ?? 0) + 1)
+            }
           >
             <summary>
               <div className="row between">

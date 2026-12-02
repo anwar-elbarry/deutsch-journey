@@ -300,10 +300,7 @@ const M = {
   "tasks.confirmDelete": { de: "„{name}“ löschen?", en: "Delete “{name}”?" },
 
   // ---- writing ----
-  "write.subtitle": {
-    de: "Write 5–10 sentences every day. The AI corrects them, explains your mistakes in {language} and tracks which errors you make most.",
-    en: "Write 5–10 sentences every day. The AI corrects them, explains your mistakes in {language} and tracks which errors you make most.",
-  },
+  "write.subtitle": { de: "Schreib jeden Tag: ein freies Thema oder eine Prüfungsaufgabe (Goethe B1/B2). Die KI korrigiert, erklärt deine Fehler auf {language} und zählt, welche Fehler du am häufigsten machst.", en: "Write every day: a free topic or an exam task (Goethe B1/B2). The AI corrects it, explains your mistakes in {language} and tracks which errors you make most." },
   "write.noKey": { de: "Noch kein API-Schlüssel. Trag deinen OpenRouter-Schlüssel in den", en: "No API key yet. Add your OpenRouter key in" },
   "write.noKeyEnd": { de: "ein, um Korrekturen zu aktivieren.", en: "to enable corrections." },
   "write.newText": { de: "Neuer Text", en: "New text" },
@@ -315,20 +312,11 @@ const M = {
   "write.mistakes": { de: "Fehler ({n})", en: "Mistakes ({n})" },
   "write.noMistakes": { de: "Keine Fehler. Super! 🎉", en: "No mistakes. Great! 🎉" },
   "write.topMistakes": { de: "Deine häufigsten Fehler (30 Tage)", en: "Your most common mistakes (30 days)" },
-  "write.topMistakesEmpty": {
-    de: "No data yet. Your top mistake types will appear here.",
-    en: "No data yet. Your top mistake types will appear here.",
-  },
-  "write.topMistakesTip": {
-    de: "Focus your grammar time this week on the top one.",
-    en: "Focus your grammar time this week on the top one.",
-  },
+  "write.topMistakesEmpty": { de: "Noch keine Daten. Hier erscheinen deine häufigsten Fehlertypen.", en: "No data yet. Your top mistake types will appear here." },
+  "write.topMistakesTip": { de: "Konzentrier deine Grammatikzeit diese Woche auf den ersten Fehlertyp. Unter „Übungen“ kannst du ihn gezielt üben.", en: "Focus your grammar time this week on the top one. You can practise it under “Drills”." },
   "write.vocab": { de: "Wortschatz (vocabulary)", en: "Vocabulary" },
-  "write.words": { de: "{n} Wörter", en: "{n} words" },
-  "write.vocabHint": {
-    de: "New words from your corrections, ready to import into Anki (File → Import).",
-    en: "New words from your corrections, ready to import into Anki (File → Import).",
-  },
+  "write.words": { de: "{n} {n|Wort|Wörter}", en: "{n} {n|word|words}" },
+  "write.vocabHint": { de: "Neue Wörter aus deinen Korrekturen kommen automatisch in deinen Vokabeltrainer. Du kannst alle Wörter auch als CSV für Anki herunterladen.", en: "New words from your corrections go straight into your vocabulary trainer. You can also download all words as a CSV for Anki." },
   "write.download": { de: "⬇ Anki-CSV herunterladen", en: "⬇ Download Anki CSV" },
   "write.history": { de: "Verlauf (history)", en: "History" },
   "write.noTexts": { de: "Noch keine Texte.", en: "No texts yet." },
@@ -344,6 +332,18 @@ const M = {
   "write.text": { de: "Text", en: "Text" },
   "write.correcting": { de: "Wird korrigiert …", en: "Correcting …" },
   "write.submit": { de: "Korrigieren lassen", en: "Correct my text" },
+  "write.tooLong": { de: "Der Text ist zu lang (höchstens 4.000 Zeichen).", en: "The text is too long (max 4,000 characters)." },
+  "write.needKey": { de: "Kein API-Schlüssel. Trag deinen OpenRouter-Schlüssel in den Einstellungen ein.", en: "No API key set. Add your OpenRouter key in the settings." },
+  "write.failed": { de: "Bei der Korrektur ist etwas schiefgelaufen. Versuch es noch einmal.", en: "Something went wrong while correcting. Please try again." },
+  "write.task": { de: "Aufgabe: frei oder Goethe-Prüfung (task)", en: "Task: free or Goethe exam" },
+  "write.taskFree": { de: "Freies Thema", en: "Free topic" },
+  "write.taskOption": { de: "{exam} Teil {part}: {type} ({words} Wörter)", en: "{exam} part {part}: {type} ({words} words)" },
+  "write.points": { de: "Schreib zu allen Punkten:", en: "Cover every point:" },
+  "write.anotherSituation": { de: "Andere Situation", en: "Another situation" },
+  "write.wordsTarget": { de: "{n} / ca. {target} Wörter", en: "{n} / about {target} words" },
+  "write.timerStart": { de: "⏱ {min} min starten", en: "⏱ Start {min} min" },
+  "write.timeLeft": { de: "⏱ noch {time}", en: "⏱ {time} left" },
+  "write.timeUp": { de: "⏱ Zeit um! Schreib zu Ende und lass den Text korrigieren.", en: "⏱ Time's up! Finish your sentence and get it corrected." },
   "write.empty": { de: "Schreib etwas! (Write something first.)", en: "Write something first." },
 
   // ---- settings ----
