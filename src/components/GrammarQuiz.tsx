@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { saveGrammarAnswers, type GrammarAnswer } from "@/app/grammar-actions";
+import { explainGrammar, saveGrammarAnswers, type GrammarAnswer, type GrammarExplainResult } from "@/app/grammar-actions";
 import { isRight, questionText, rightAnswer, type Question } from "@/lib/content/grammar";
 import { useT } from "./LangProvider";
 
@@ -29,6 +29,7 @@ export default function GrammarQuiz({
   testOf,
   startLabel,
   showRule = false,
+  canExplain = false,
 }: {
   items: QuizItem[];
   /** Rule id when this is the full test of one rule (the score is saved). */
@@ -36,6 +37,8 @@ export default function GrammarQuiz({
   startLabel: string;
   /** Show which rule a question belongs to (mixed mistakes). */
   showRule?: boolean;
+  /** An AI key is set: wrong answers get an explanation. */
+  canExplain?: boolean;
 }) {
   const { t } = useT();
   const [queue, setQueue] = useState<QuizItem[] | null>(null);
@@ -46,6 +49,8 @@ export default function GrammarQuiz({
   const [verdict, setVerdict] = useState<boolean | null>(null);
   const [answers, setAnswers] = useState<GrammarAnswer[]>([]);
   const [done, setDone] = useState(false);
+  // AI explanation of the current wrong answer (`key` = question + answer, so a late answer for another question is ignored).
+  const [explained, setExplained] = useState<{ key: string; result: GrammarExplainResult | null } | null>(null);
   const [, startSave] = useTransition();
   const inputRef = useRef<HTMLInputElement>(null);
   const nextRef = useRef<HTMLButtonElement>(null);
@@ -53,6 +58,7 @@ export default function GrammarQuiz({
   const current = queue?.[idx];
 
   const prepare = (item: QuizItem | undefined) => {
+    setExplained(null);
     setGiven("");
     setVerdict(null);
     setPicked([]);
@@ -80,6 +86,15 @@ export default function GrammarQuiz({
     setGiven(answer);
     setVerdict(ok);
     setAnswers((a) => [...a, { ruleId: current.ruleId, questionId: current.q.id, correct: ok, given: answer }]);
+    if (!ok && canExplain && answer.trim()) {
+      const key = `${current.ruleId}:${current.q.id}:${answer.trim().toLowerCase()}`;
+      setExplained({ key, result: null });
+      explainGrammar(current.ruleId, current.q.id, answer)
+        .then((result) => setExplained((prev) => (prev?.key === key ? { key, result } : prev)))
+        .catch(() => setExplained((prev) => (prev?.key === key ? { key, result: { error: "offline" } } : prev)));
+    } else {
+      setExplained(null);
+    }
   };
 
   const next = () => {
@@ -252,16 +267,47 @@ export default function GrammarQuiz({
       )}
 
       {verdict !== null && (
-        <div className={verdict ? "ok-box" : "error-box"}>
-          <strong>{verdict ? t("gram.right") : t("gram.wrong")}</strong>{" "}
-          {!verdict && (
-            <span lang="de">
-              {q.type === "order" && q.prefix ? `${q.prefix} ` : ""}
-              {rightAnswer(q)}
-            </span>
+        <div className="stack" style={{ gap: 10 }}>
+          <div className={verdict ? "ok-box" : "error-box"}>
+            <strong>{verdict ? t("gram.right") : t("gram.wrong")}</strong>{" "}
+            {!verdict && (
+              <span lang="de">
+                {q.type === "order" && q.prefix ? `${q.prefix} ` : ""}
+                {rightAnswer(q)}
+              </span>
+            )}
+            <div className="small">{q.why}</div>
+          </div>
+          {!verdict && explained && (
+            <div className="explain-box" aria-live="polite">
+              {explained.result === null ? (
+                <span className="muted small">💡 {t("vocab.explaining")}</span>
+              ) : "feedback" in explained.result ? (
+                <>
+                  <strong className="small">💡 {t("gram.whyYours", { answer: given })}</strong>
+                  <p className="small">{explained.result.feedback.explanation}</p>
+                  {explained.result.feedback.tip && <p className="small muted">👉 {explained.result.feedback.tip}</p>}
+                  {explained.result.feedback.also_correct && (
+                    <div className="row small mt">
+                      <span className="ok-text">{t("gram.alsoCorrect")}</span>
+                      <button
+                        className="small"
+                        onClick={() => {
+                          // Count the last answer as right, in the score and in what gets saved.
+                          setAnswers((a) => a.map((x, i) => (i === a.length - 1 ? { ...x, correct: true } : x)));
+                          setVerdict(true);
+                          setExplained(null);
+                        }}
+                      >
+                        {t("gram.countRight")}
+                      </button>
+                    </div>
+                  )}
+                </>
+              ) : null}
+            </div>
           )}
-          <div className="small">{q.why}</div>
-          <div className="mt">
+          <div>
             <button ref={nextRef} className="primary" onClick={next}>
               {idx + 1 < queue.length ? t("gram.next") : t("gram.finish")}
             </button>

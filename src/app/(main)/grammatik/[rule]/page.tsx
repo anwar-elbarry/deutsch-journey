@@ -4,6 +4,7 @@ import { requirePage } from "@/lib/auth";
 import { GRAMMAR_BY_ID } from "@/lib/content/grammar";
 import { grammarAttempts, grammarMistakes, grammarProgress } from "@/lib/grammar";
 import { getT } from "@/lib/lang";
+import { hasApiKey } from "@/lib/ai";
 import RuleTabs from "@/components/RuleTabs";
 
 export default async function GrammarRulePage({ params }: { params: Promise<{ rule: string }> }) {
@@ -12,7 +13,12 @@ export default async function GrammarRulePage({ params }: { params: Promise<{ ru
   const { rule: id } = await params;
   const rule = GRAMMAR_BY_ID.get(id);
   if (!rule) notFound();
-  const [progress, attempts, mistakes] = await Promise.all([grammarProgress(), grammarAttempts(rule.id), grammarMistakes(rule.id)]);
+  const [progress, attempts, mistakes, canExplain] = await Promise.all([
+    grammarProgress(),
+    grammarAttempts(rule.id),
+    grammarMistakes(rule.id),
+    hasApiKey(),
+  ]);
 
   return (
     <>
@@ -25,7 +31,7 @@ export default async function GrammarRulePage({ params }: { params: Promise<{ ru
           <span className="badge gold">{rule.level}</span> {rule.titleEn}
         </p>
       </div>
-      <RuleTabs rule={rule} best={progress[rule.id]?.best} attempts={attempts} mistakes={mistakes} />
+      <RuleTabs rule={rule} best={progress[rule.id]?.best} attempts={attempts} mistakes={mistakes} canExplain={canExplain} />
     </>
   );
 }

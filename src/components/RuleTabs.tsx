@@ -14,6 +14,7 @@ interface Props {
   best?: number;
   attempts: { score: number; total: number; created_at: string }[];
   mistakes: { question_key: string; given: string; wrong_count: number }[];
+  canExplain?: boolean;
 }
 
 const TABS: { key: "sheet" | "test" | "mastery"; label: MessageKey }[] = [
@@ -23,7 +24,7 @@ const TABS: { key: "sheet" | "test" | "mastery"; label: MessageKey }[] = [
 ];
 
 /** One grammar rule: cheat sheet, 10-question test, and mastery (scores + this rule's mistakes). */
-export default function RuleTabs({ rule, best, attempts, mistakes }: Props) {
+export default function RuleTabs({ rule, best, attempts, mistakes, canExplain = false }: Props) {
   const { t } = useT();
   const [tab, setTab] = useState<(typeof TABS)[number]["key"]>("sheet");
   const [pending, start] = useTransition();
@@ -98,6 +99,7 @@ export default function RuleTabs({ rule, best, attempts, mistakes }: Props) {
           <GrammarQuiz
             items={rule.questions.map((q) => ({ ruleId: rule.id, ruleTitle: rule.title, q }))}
             testOf={rule.id}
+            canExplain={canExplain}
             startLabel={t("gram.start")}
           />
         </div>

@@ -245,3 +245,51 @@ export async function explainVocabAnswer(opts: {
     .join("\n");
   return generateStructured({ schema: FeedbackSchema, name: "vocab_feedback", system, user });
 }
+
+// =====================================================================
+// Grammar tests: why an answer was wrong
+// =====================================================================
+
+const GrammarFeedbackSchema = z.object({
+  also_correct: z
+    .boolean()
+    .describe("True only if the learner's answer is fully correct, standard German for this exact question (e.g. another valid word order)."),
+  explanation: z
+    .string()
+    .describe("2-3 short sentences: why the learner's answer does not fit here, and in which situation that form WOULD be right."),
+  tip: z.string().describe("One short memory tip for this rule, e.g. a question to ask yourself. Empty if nothing useful."),
+});
+
+export interface GrammarFeedback {
+  also_correct: boolean;
+  explanation: string;
+  tip: string;
+}
+
+/** Explains why the learner's answer to a grammar question is wrong (or confirms it is also correct). */
+export async function explainGrammarAnswer(opts: {
+  rule: string;
+  ruleSummary: string[];
+  question: string;
+  expected: string[];
+  given: string;
+  why: string;
+}): Promise<GrammarFeedback> {
+  const profile = await learnerProfile();
+  const system = [
+    "You are a patient German grammar teacher. The learner answered a question of a short grammar test, and the app marked it wrong.",
+    ...learnerLines(profile),
+    "Explain why the learner's answer does not fit in this sentence, and in which situation that form would be right (so the learner understands the difference, not just the answer).",
+    "If the learner's answer is in fact fully correct standard German for this question, set also_correct to true and say so; do not invent rules.",
+    "Be short and encouraging: at most 3 short sentences, plus one memory tip. Use the explanation language; German words stay in German.",
+  ].join("\n");
+  const user = [
+    `Rule: ${opts.rule}`,
+    `The rule in short: ${opts.ruleSummary.join(" ")}`,
+    `Question: ${opts.question}`,
+    `Accepted answer(s): ${opts.expected.join(" | ")}`,
+    `Short reason shown to the learner: ${opts.why}`,
+    `The learner answered: ${opts.given}`,
+  ].join("\n");
+  return generateStructured({ schema: GrammarFeedbackSchema, name: "grammar_feedback", system, user });
+}

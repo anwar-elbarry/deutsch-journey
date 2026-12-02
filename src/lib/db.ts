@@ -39,6 +39,7 @@ const TABLES = [
   "grammar_results",
   "grammar_mistakes",
   "vocab_feedback",
+  "grammar_feedback",
 ];
 
 const SCHEMA = `
@@ -194,13 +195,20 @@ CREATE TABLE IF NOT EXISTS vocab_feedback (
   payload text NOT NULL,
   created_at text NOT NULL DEFAULT ${NOW}
 );
+-- AI explanations of wrong grammar answers, one per question and answer.
+CREATE TABLE IF NOT EXISTS grammar_feedback (
+  cache_key text PRIMARY KEY,
+  rule_id text NOT NULL,
+  payload text NOT NULL,
+  created_at text NOT NULL DEFAULT ${NOW}
+);
 -- The app connects as the database owner, which bypasses row level security. Turning it on with no policies
 -- keeps every table, including the saved OpenRouter key, out of reach of Supabase's public Data API.
 ${TABLES.map((t) => `ALTER TABLE ${t} ENABLE ROW LEVEL SECURITY;`).join("\n")}
 `;
 
 /** Bump when SCHEMA changes, so every server instance runs the (idempotent) setup again once. */
-const SCHEMA_VERSION = "4";
+const SCHEMA_VERSION = "5";
 
 /** Replaces the whole weekly plan. Time already logged stays in the study log. */
 export async function insertPlan(tx: Sql | Tx, blocks: PlanBlock[]) {
