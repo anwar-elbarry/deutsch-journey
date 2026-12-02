@@ -6,7 +6,7 @@ import { getT } from "@/lib/lang";
 import { getDrill, getDrills, isCorrect } from "@/lib/learning";
 import { mistakeStats } from "@/lib/queries";
 import { submitDrill } from "@/app/learning-actions";
-import { DeleteDrillButton, GenerateDrillForm } from "@/components/DrillForms";
+import { AcceptDrillAnswerButton, DeleteDrillButton, DrillExplainLoader, GenerateDrillForm } from "@/components/DrillForms";
 
 function Sentence({ text, children }: { text: string; children: React.ReactNode }) {
   const [before, ...rest] = text.split("___");
@@ -97,6 +97,11 @@ export default async function DrillsPage({ searchParams }: { searchParams: Promi
                   <div className={drill.score === drill.total ? "ok-box" : "diff-box"}>
                     <strong>{t("drill.result", { score: drill.score ?? 0, total: drill.total })}</strong>
                   </div>
+                  {hasKey &&
+                    drill.feedback === null &&
+                    drill.items.some((item, i) => (drill.answers?.[i] ?? "").trim() && !isCorrect(item, drill.answers?.[i] ?? "")) && (
+                      <DrillExplainLoader id={drill.id} />
+                    )}
                   <ol className="drill-list">
                     {drill.items.map((item, i) => {
                       const given = drill.answers?.[i] ?? "";
@@ -113,6 +118,20 @@ export default async function DrillsPage({ searchParams }: { searchParams: Promi
                             </div>
                           )}
                           <div className="small muted">{item.explanation}</div>
+                          {!ok && drill.feedback?.[i] && (
+                            <div className="explain-box mt">
+                              <strong className="small">💡 {t("gram.whyYours", { answer: given })}</strong>
+                              <p className="small">{drill.feedback[i].explanation}</p>
+                              {drill.feedback[i].tip && <p className="small muted">👉 {drill.feedback[i].tip}</p>}
+                              {drill.feedback[i].also_correct && (
+                                <div className="row small mt">
+                                  <span className="ok-text">{t("gram.alsoCorrect")}</span>
+                                  <AcceptDrillAnswerButton id={drill.id} index={i} />
+                                </div>
+                              )}
+                            </div>
+                          )}
+                          {ok && drill.feedback?.[i]?.accepted && <div className="small ok-text">{t("drill.accepted")}</div>}
                         </li>
                       );
                     })}

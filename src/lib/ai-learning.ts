@@ -293,3 +293,56 @@ export async function explainGrammarAnswer(opts: {
   ].join("\n");
   return generateStructured({ schema: GrammarFeedbackSchema, name: "grammar_feedback", system, user });
 }
+
+// =====================================================================
+// Mistake drills: why the learner's answers were wrong (all in one request)
+// =====================================================================
+
+const DrillFeedbackSchema = z.object({
+  items: z.array(
+    z.object({
+      index: z.number().describe("The index of the item, as given."),
+      also_correct: z.boolean().describe("True only if the learner's answer is fully correct, standard German for this gap."),
+      explanation: z
+        .string()
+        .describe("2-3 short sentences: why the learner's answer does not fit here, and in which situation that form WOULD be right."),
+      tip: z.string().describe("One short memory tip. Empty if nothing useful."),
+    }),
+  ),
+});
+
+export async function explainDrillAnswers(opts: {
+  title: string;
+  rule: string;
+  items: { index: number; sentence: string; hint: string; answer: string; alternatives: string[]; explanation: string; given: string }[];
+}): Promise<Record<string, { also_correct: boolean; explanation: string; tip: string }>> {
+  const profile = await learnerProfile();
+  const system = [
+    "You are a patient German grammar teacher. The learner finished a gap-fill exercise; these answers were marked wrong.",
+    ...learnerLines(profile),
+    "For each item, explain why the learner's answer does not fit in this sentence, and in which situation that form would be right.",
+    "If an answer is in fact fully correct standard German for that gap, set also_correct to true and say so; do not invent rules.",
+    "Be short and encouraging: at most 3 short sentences per item, plus one memory tip. Use the explanation language; German words stay in German.",
+    "Return exactly one entry per item, with the same index.",
+  ].join("\n");
+  const user = [
+    `Exercise: ${opts.title}`,
+    `Rule: ${opts.rule}`,
+    "",
+    ...opts.items.map((it) =>
+      [
+        `Item ${it.index}: ${it.sentence}${it.hint ? ` ${it.hint}` : ""}`,
+        `  expected: ${[it.answer, ...it.alternatives].join(" | ")}`,
+        `  reason shown: ${it.explanation}`,
+        `  learner answered: ${it.given}`,
+      ].join("\n"),
+    ),
+  ].join("\n");
+  const out = await generateStructured({ schema: DrillFeedbackSchema, name: "drill_feedback", system, user });
+  const valid = new Set(opts.items.map((it) => it.index));
+  return Object.fromEntries(
+    out.items
+      .filter((x) => valid.has(x.index))
+      .map((x) => [String(x.index), { also_correct: x.also_correct, explanation: x.explanation, tip: x.tip }]),
+  );
+}

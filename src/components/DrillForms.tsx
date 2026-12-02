@@ -1,7 +1,8 @@
 "use client";
 
-import { useActionState, useTransition } from "react";
-import { createDrill, removeDrill, type ActionState } from "@/app/learning-actions";
+import { useActionState, useEffect, useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { acceptDrillAnswerAction, createDrill, explainDrill, removeDrill, type ActionState } from "@/app/learning-actions";
 import { useT } from "./LangProvider";
 
 export interface DrillCategory {
@@ -63,6 +64,37 @@ export function DeleteDrillButton({ id }: { id: number }) {
       }}
     >
       ✕
+    </button>
+  );
+}
+
+/** Asks the AI to explain the wrong answers of a finished drill (one request), then shows them. */
+export function DrillExplainLoader({ id }: { id: number }) {
+  const { t } = useT();
+  const router = useRouter();
+  const [error, setError] = useState<string | null>(null);
+  const asked = useRef(false);
+  useEffect(() => {
+    if (asked.current) return;
+    asked.current = true;
+    explainDrill(id)
+      .then((r) => (r.error ? setError(r.error) : router.refresh()))
+      .catch(() => setError(t("drill.explainFailed")));
+  }, [id, router, t]);
+  return (
+    <div className="explain-box small" aria-live="polite">
+      {error ? <span className="bad-text">{error}</span> : <span className="muted">💡 {t("drill.explaining")}</span>}
+    </div>
+  );
+}
+
+/** "Count it as right" for an answer the AI judged correct. */
+export function AcceptDrillAnswerButton({ id, index }: { id: number; index: number }) {
+  const { t } = useT();
+  const [pending, start] = useTransition();
+  return (
+    <button className="small" disabled={pending} onClick={() => start(() => acceptDrillAnswerAction(id, index))}>
+      {t("gram.countRight")}
     </button>
   );
 }

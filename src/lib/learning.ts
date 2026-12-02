@@ -26,16 +26,32 @@ export interface Drill {
   score: number | null;
   total: number;
   completed_at: string | null;
+  /** AI explanations of the wrong answers, by item index (null until requested). */
+  feedback: Record<string, DrillFeedback> | null;
 }
 
-interface DrillRow extends Omit<Drill, "items" | "answers"> {
+export interface DrillFeedback {
+  also_correct: boolean;
+  explanation: string;
+  tip: string;
+  /** The learner's answer was counted as right after all. */
+  accepted?: boolean;
+}
+
+interface DrillRow extends Omit<Drill, "items" | "answers" | "feedback"> {
   items_json: string;
   answers_json: string | null;
+  feedback_json: string | null;
 }
 
 function toDrill(row: DrillRow): Drill {
-  const { items_json, answers_json, ...rest } = row;
-  return { ...rest, items: JSON.parse(items_json), answers: answers_json ? JSON.parse(answers_json) : null };
+  const { items_json, answers_json, feedback_json, ...rest } = row;
+  return {
+    ...rest,
+    items: JSON.parse(items_json),
+    answers: answers_json ? JSON.parse(answers_json) : null,
+    feedback: feedback_json ? JSON.parse(feedback_json) : null,
+  };
 }
 
 export async function getDrill(id: number): Promise<Drill | undefined> {
@@ -88,6 +104,29 @@ export async function completeDrill(id: number, answers: string[]): Promise<void
   await sql`
     UPDATE drills SET answers_json = ${JSON.stringify(given)}, score = ${score}, completed_at = ${sql.unsafe(NOW)}
     WHERE id = ${id} AND completed_at IS NULL`;
+}
+
+export async function saveDrillFeedback(id: number, feedback: Record<string, DrillFeedback>): Promise<void> {
+  const sql = await getDb();
+  await sql`UPDATE drills SET feedback_json = ${JSON.stringify(feedback)} WHERE id = ${id}`;
+}
+
+/**
+ * Counts an answer the AI judged correct as right: it becomes an accepted alternative of the item,
+ * and the score is computed again.
+ */
+export async function acceptDrillAnswer(id: number, index: number): Promise<void> {
+  const drill = await getDrill(id);
+  const item = drill?.items[index];
+  const given = drill?.answers?.[index]?.trim();
+  if (!drill || !item || !given || !drill.feedback?.[index]?.also_correct) return;
+  const items = drill.items.map((x, i) => (i === index ? { ...x, alternatives: [...x.alternatives, given] } : x));
+  const score = items.filter((x, i) => isCorrect(x, drill.answers?.[i] ?? "")).length;
+  const feedback = { ...drill.feedback, [index]: { ...drill.feedback[index], accepted: true } };
+  const sql = await getDb();
+  await sql`
+    UPDATE drills SET items_json = ${JSON.stringify(items)}, score = ${score}, feedback_json = ${JSON.stringify(feedback)}
+    WHERE id = ${id}`;
 }
 
 /** The learner's own recent mistakes of one type, as examples for the exercise generator. */

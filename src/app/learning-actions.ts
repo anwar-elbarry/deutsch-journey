@@ -15,6 +15,7 @@ import {
   REVIEW_TASK_CATEGORIES,
   type CardFocus,
   type CardSource,
+  explainDrillAnswers,
   explainVocabAnswer,
   type AnswerFeedback,
 } from "@/lib/ai-learning";
@@ -30,6 +31,9 @@ import {
   saveReview,
   setReviewActions,
   weekStats,
+  acceptDrillAnswer,
+  isCorrect,
+  saveDrillFeedback,
 } from "@/lib/learning";
 import { getT } from "@/lib/lang";
 import { currentPhase, getPhases, getSettings, getWritings } from "@/lib/queries";
@@ -239,6 +243,35 @@ export async function submitDrill(form: FormData) {
   );
   refreshAll();
   redirect(`/uebungen?id=${id}`);
+}
+
+/**
+ * Explains all wrong answers of a finished drill in one AI request and saves the explanations with the drill.
+ * Answers left empty are skipped (the rule's explanation is enough there).
+ */
+export async function explainDrill(id: number): Promise<{ error?: string }> {
+  await requireAuth();
+  const drill = Number.isInteger(id) ? await getDrill(id) : undefined;
+  if (!drill || !drill.completed_at || drill.feedback) return {};
+  if (!(await hasApiKey())) return { error: NO_KEY };
+  const wrong = drill.items
+    .map((item, index) => ({ ...item, index, given: (drill.answers?.[index] ?? "").trim() }))
+    .filter((it) => it.given && !isCorrect(it, it.given));
+  try {
+    const feedback = wrong.length ? await explainDrillAnswers({ title: drill.title, rule: drill.rule, items: wrong }) : {};
+    await saveDrillFeedback(drill.id, feedback);
+  } catch (error) {
+    return aiFailure(error);
+  }
+  revalidatePath("/uebungen");
+  return {};
+}
+
+export async function acceptDrillAnswerAction(id: number, index: number) {
+  await requireAuth();
+  if (!Number.isInteger(id) || !Number.isInteger(index)) return;
+  await acceptDrillAnswer(id, index);
+  refreshAll();
 }
 
 export async function removeDrill(id: number) {

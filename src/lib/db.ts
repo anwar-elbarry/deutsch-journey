@@ -202,13 +202,15 @@ CREATE TABLE IF NOT EXISTS grammar_feedback (
   payload text NOT NULL,
   created_at text NOT NULL DEFAULT ${NOW}
 );
+-- AI explanations of a finished drill's wrong answers: {"<item index>": {also_correct, explanation, tip}}.
+ALTER TABLE drills ADD COLUMN IF NOT EXISTS feedback_json text;
 -- The app connects as the database owner, which bypasses row level security. Turning it on with no policies
 -- keeps every table, including the saved OpenRouter key, out of reach of Supabase's public Data API.
 ${TABLES.map((t) => `ALTER TABLE ${t} ENABLE ROW LEVEL SECURITY;`).join("\n")}
 `;
 
 /** Bump when SCHEMA changes, so every server instance runs the (idempotent) setup again once. */
-const SCHEMA_VERSION = "5";
+const SCHEMA_VERSION = "6";
 
 /** Replaces the whole weekly plan. Time already logged stays in the study log. */
 export async function insertPlan(tx: Sql | Tx, blocks: PlanBlock[]) {
