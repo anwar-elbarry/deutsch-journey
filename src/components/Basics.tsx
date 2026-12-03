@@ -4,11 +4,11 @@ import { ArrowLeft, ArrowRight, ArrowUp, CornerUpRight, Footprints, Undo2 } from
 import { useEffect, useRef, useState } from "react";
 import {
   BODY,
-  CLOTHES,
+  CLOTHES_GROUPS,
   COLORS,
   DAYS,
   DIRECTIONS,
-  FOOD,
+  FOOD_GROUPS,
   ROOMS,
   JOBS,
   MONTHS,
@@ -20,6 +20,7 @@ import {
   W_QUESTIONS,
   WEATHER,
   type Noun,
+  type Room,
 } from "@/lib/content/basics";
 import type { MessageKey } from "@/lib/i18n";
 import { speak } from "@/lib/speech";
@@ -67,15 +68,17 @@ function NounGrid({ items }: { items: Noun[] }) {
   );
 }
 
-/** Die Wohnung room by room: one tab per room, the room's words below. */
-function Rooms() {
+/** Words in groups (rooms, kinds of food, kinds of clothes): one tab per group, its words below. */
+function WordGroups({ groups }: { groups: Room[] }) {
   const { t } = useT();
-  const [roomId, setRoomId] = useState(ROOMS[0].id);
-  const room = ROOMS.find((r) => r.id === roomId) ?? ROOMS[0];
+  const [roomId, setRoomId] = useState(groups[0].id);
+  const room = groups.find((r) => r.id === roomId) ?? groups[0];
+  // The tab shows the name without its article: "das Wohnzimmer" → "Wohnzimmer".
+  const tabName = (de: string) => de.replace(/^(der|die|das) /, "");
   return (
     <>
       <div className="chips room-tabs" role="tablist">
-        {ROOMS.map((r) => (
+        {groups.map((r) => (
           <button
             key={r.id}
             role="tab"
@@ -87,7 +90,7 @@ function Rooms() {
             }}
             title={r.en}
           >
-            {r.emoji} {r.de.split(" ").slice(1).join(" ")}
+            {r.emoji} {tabName(r.de)}
           </button>
         ))}
       </div>
@@ -397,12 +400,12 @@ export default function Basics() {
 
       <section id="wohnung" className="card">
         <h2>{t("bas.home")}</h2>
-        <Rooms />
+        <WordGroups groups={ROOMS} />
       </section>
 
       <section id="essen" className="card">
         <h2>{t("bas.food")}</h2>
-        <NounGrid items={FOOD} />
+        <WordGroups groups={FOOD_GROUPS} />
       </section>
 
       <section id="koerper" className="card">
@@ -412,7 +415,7 @@ export default function Basics() {
 
       <section id="kleidung" className="card">
         <h2>{t("bas.clothes")}</h2>
-        <NounGrid items={CLOTHES} />
+        <WordGroups groups={CLOTHES_GROUPS} />
       </section>
 
       <section id="stadt" className="card">

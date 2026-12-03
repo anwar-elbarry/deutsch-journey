@@ -65,9 +65,10 @@ export const SEASONS: Noun[] = [
   n("der Winter", "winter", "❄️"),
 ];
 
+/** A group of words shown as one tab: a room, a kind of food, a kind of clothes. */
 export interface Room {
   id: string;
-  /** The room with its article, e.g. "das Wohnzimmer". */
+  /** The group's name, usually with its article, e.g. "das Wohnzimmer". */
   de: string;
   en: string;
   emoji: string;
@@ -204,30 +205,121 @@ export const ROOMS: Room[] = [
   },
 ];
 
-export const FOOD: Noun[] = [
-  n("der Apfel", "apple", "🍎", "die Äpfel"),
-  n("die Banane", "banana", "🍌", "die Bananen"),
-  n("die Orange", "orange", "🍊", "die Orangen"),
-  n("die Tomate", "tomato", "🍅", "die Tomaten"),
-  n("die Kartoffel", "potato", "🥔", "die Kartoffeln"),
-  n("die Karotte", "carrot", "🥕", "die Karotten"),
-  n("das Brot", "bread", "🍞", "die Brote"),
-  n("das Ei", "egg", "🥚", "die Eier"),
-  n("der Käse", "cheese", "🧀"),
-  n("das Fleisch", "meat", "🥩"),
-  n("der Fisch", "fish", "🐟", "die Fische"),
-  n("das Hähnchen", "chicken", "🍗", "die Hähnchen"),
-  n("der Reis", "rice", "🍚"),
-  n("die Nudel", "noodle (pasta)", "🍝", "die Nudeln"),
-  n("die Suppe", "soup", "🍲", "die Suppen"),
-  n("der Salat", "salad", "🥗", "die Salate"),
-  n("der Kuchen", "cake", "🍰", "die Kuchen"),
-  n("das Wasser", "water", "💧"),
-  n("der Kaffee", "coffee", "☕"),
-  n("der Tee", "tea", "🍵"),
-  n("die Milch", "milk", "🥛"),
-  n("der Saft", "juice", "🧃", "die Säfte"),
-  n("das Salz", "salt", "🧂"),
+/** Essen und Trinken by kind. Kitchen tools (der Topf, die Tasse …) are in the Küche room. */
+export const FOOD_GROUPS: Room[] = [
+  {
+    id: "obst",
+    de: "das Obst",
+    en: "fruit",
+    emoji: "🍎",
+    items: [
+      n("der Apfel", "apple", "🍎", "die Äpfel"),
+      n("die Banane", "banana", "🍌", "die Bananen"),
+      n("die Orange", "orange", "🍊", "die Orangen"),
+      n("die Zitrone", "lemon", "🍋", "die Zitronen"),
+      n("die Birne", "pear", "🍐", "die Birnen"),
+      n("die Erdbeere", "strawberry", "🍓", "die Erdbeeren"),
+      n("die Traube", "grape", "🍇", "die Trauben"),
+      n("der Pfirsich", "peach", "🍑", "die Pfirsiche"),
+      n("die Wassermelone", "watermelon", "🍉", "die Wassermelonen"),
+      n("die Dattel", "date (fruit)", "🌴", "die Datteln"),
+    ],
+  },
+  {
+    id: "gemuese",
+    de: "das Gemüse",
+    en: "vegetables",
+    emoji: "🥕",
+    items: [
+      n("die Tomate", "tomato", "🍅", "die Tomaten"),
+      n("die Kartoffel", "potato", "🥔", "die Kartoffeln"),
+      n("die Karotte", "carrot", "🥕", "die Karotten"),
+      n("die Zwiebel", "onion", "🧅", "die Zwiebeln"),
+      n("der Knoblauch", "garlic", "🧄"),
+      n("die Gurke", "cucumber", "🥒", "die Gurken"),
+      n("die Paprika", "pepper (vegetable)", "🫑", "die Paprikas"),
+      n("der Salat", "lettuce, salad", "🥗", "die Salate"),
+      n("die Aubergine", "aubergine", "🍆", "die Auberginen"),
+      n("die Bohne", "bean", "🫘", "die Bohnen"),
+    ],
+  },
+  {
+    id: "fruehstueck",
+    de: "das Frühstück",
+    en: "breakfast",
+    emoji: "🥐",
+    items: [
+      n("das Brot", "bread", "🍞", "die Brote"),
+      n("das Brötchen", "bread roll", "🥖", "die Brötchen"),
+      n("das Ei", "egg", "🥚", "die Eier"),
+      n("der Käse", "cheese", "🧀"),
+      n("die Butter", "butter", "🧈"),
+      n("die Marmelade", "jam", "🍓", "die Marmeladen"),
+      n("der Honig", "honey", "🍯"),
+      n("der Joghurt", "yoghurt", "🥛", "die Joghurts"),
+      n("das Müsli", "muesli, cereal", "🥣", "die Müslis"),
+    ],
+  },
+  {
+    id: "fleisch",
+    de: "Fleisch & Fisch",
+    en: "meat & fish",
+    emoji: "🥩",
+    items: [
+      n("das Fleisch", "meat", "🥩"),
+      n("das Hähnchen", "chicken", "🍗", "die Hähnchen"),
+      n("das Rindfleisch", "beef", "🥩"),
+      n("das Lammfleisch", "lamb", "🥩"),
+      n("das Schweinefleisch", "pork", "🥓"),
+      n("die Wurst", "sausage", "🌭", "die Würste"),
+      n("der Fisch", "fish", "🐟", "die Fische"),
+    ],
+  },
+  {
+    id: "gerichte",
+    de: "die Gerichte",
+    en: "dishes & snacks",
+    emoji: "🍝",
+    items: [
+      n("der Reis", "rice", "🍚"),
+      n("die Nudel", "noodle (pasta)", "🍝", "die Nudeln"),
+      n("die Suppe", "soup", "🍲", "die Suppen"),
+      n("die Pizza", "pizza", "🍕", "die Pizzas"),
+      pl("die Pommes", "chips, French fries", "🍟"),
+      n("der Kuchen", "cake", "🍰", "die Kuchen"),
+      n("die Schokolade", "chocolate", "🍫", "die Schokoladen"),
+      n("das Eis", "ice cream", "🍨"),
+    ],
+  },
+  {
+    id: "getraenke",
+    de: "die Getränke",
+    en: "drinks",
+    emoji: "🥤",
+    items: [
+      n("das Wasser", "water", "💧"),
+      n("der Kaffee", "coffee", "☕"),
+      n("der Tee", "tea", "🍵"),
+      n("die Milch", "milk", "🥛"),
+      n("der Saft", "juice", "🧃", "die Säfte"),
+      n("der Kakao", "cocoa, hot chocolate", "☕"),
+      n("die Cola", "cola", "🥤", "die Colas"),
+    ],
+  },
+  {
+    id: "zutaten",
+    de: "die Zutaten",
+    en: "ingredients for cooking",
+    emoji: "🧂",
+    items: [
+      n("das Salz", "salt", "🧂"),
+      n("der Pfeffer", "pepper (spice)", "🌶️"),
+      n("der Zucker", "sugar", "🍬"),
+      n("das Mehl", "flour", "🌾"),
+      n("das Öl", "oil", "🫒", "die Öle"),
+      n("der Essig", "vinegar", "🍶"),
+    ],
+  },
 ];
 
 /**
@@ -283,21 +375,91 @@ export const BODY: { de: string; en: string; plural?: string; x: number; y: numb
   { de: "der Zeh", en: "toe", plural: "die Zehen", x: 97, y: 1005, side: "front" },
 ];
 
-export const CLOTHES: Noun[] = [
-  n("das T-Shirt", "T-shirt", "👕", "die T-Shirts"),
-  n("das Hemd", "shirt", "👔", "die Hemden"),
-  n("die Hose", "trousers", "👖", "die Hosen"),
-  n("das Kleid", "dress", "👗", "die Kleider"),
-  n("die Jacke", "jacket", "🧥", "die Jacken"),
-  n("der Schuh", "shoe", "👟", "die Schuhe"),
-  n("die Socke", "sock", "🧦", "die Socken"),
-  n("die Kappe", "cap", "🧢", "die Kappen"),
-  n("der Hut", "hat", "🎩", "die Hüte"),
-  n("der Schal", "scarf", "🧣", "die Schals"),
-  n("der Handschuh", "glove", "🧤", "die Handschuhe"),
-  n("die Brille", "glasses", "👓", "die Brillen"),
-  n("die Tasche", "bag", "👜", "die Taschen"),
-  n("der Rucksack", "backpack", "🎒", "die Rucksäcke"),
+export const CLOTHES_GROUPS: Room[] = [
+  {
+    id: "oberteile",
+    de: "die Oberteile",
+    en: "tops",
+    emoji: "👕",
+    items: [
+      n("das T-Shirt", "T-shirt", "👕", "die T-Shirts"),
+      n("das Hemd", "shirt", "👔", "die Hemden"),
+      n("die Bluse", "blouse", "👚", "die Blusen"),
+      n("der Pullover", "jumper, sweater", "🧶", "die Pullover"),
+    ],
+  },
+  {
+    id: "hosen",
+    de: "Hosen & Röcke",
+    en: "trousers & skirts",
+    emoji: "👖",
+    items: [
+      n("die Hose", "trousers", "👖", "die Hosen"),
+      n("die Jeans", "jeans", "👖", "die Jeans"),
+      pl("die Shorts", "shorts", "🩳"),
+      n("der Rock", "skirt", "👗", "die Röcke"),
+      n("das Kleid", "dress", "👗", "die Kleider"),
+    ],
+  },
+  {
+    id: "warm",
+    de: "Jacken & Mäntel",
+    en: "jackets & coats",
+    emoji: "🧥",
+    items: [
+      n("die Jacke", "jacket", "🧥", "die Jacken"),
+      n("der Mantel", "coat", "🧥", "die Mäntel"),
+      n("der Schal", "scarf", "🧣", "die Schals"),
+      n("die Mütze", "woolly hat", "🧢", "die Mützen"),
+      n("der Handschuh", "glove", "🧤", "die Handschuhe"),
+      n("der Regenschirm", "umbrella", "☂️", "die Regenschirme"),
+    ],
+  },
+  {
+    id: "schuhe",
+    de: "die Schuhe",
+    en: "shoes",
+    emoji: "👟",
+    items: [
+      n("der Schuh", "shoe", "👞", "die Schuhe"),
+      n("der Turnschuh", "trainer, sneaker", "👟", "die Turnschuhe"),
+      n("der Stiefel", "boot", "🥾", "die Stiefel"),
+      n("die Sandale", "sandal", "🩴", "die Sandalen"),
+      n("der Hausschuh", "slipper", "🥿", "die Hausschuhe"),
+      n("die Socke", "sock", "🧦", "die Socken"),
+    ],
+  },
+  {
+    id: "arbeit",
+    de: "Für die Arbeit",
+    en: "for work",
+    emoji: "🦺",
+    items: [
+      n("der Anzug", "suit", "🤵", "die Anzüge"),
+      n("die Krawatte", "tie", "👔", "die Krawatten"),
+      n("die Arbeitshose", "work trousers", "👖", "die Arbeitshosen"),
+      n("der Schutzhelm", "hard hat", "⛑️", "die Schutzhelme"),
+      n("die Schutzbrille", "safety goggles", "🥽", "die Schutzbrillen"),
+      n("die Warnweste", "high-visibility vest", "🦺", "die Warnwesten"),
+      n("der Sicherheitsschuh", "safety shoe", "🥾", "die Sicherheitsschuhe"),
+    ],
+  },
+  {
+    id: "accessoires",
+    de: "die Accessoires",
+    en: "accessories",
+    emoji: "👜",
+    items: [
+      n("die Kappe", "cap", "🧢", "die Kappen"),
+      n("der Hut", "hat", "🎩", "die Hüte"),
+      n("die Brille", "glasses", "👓", "die Brillen"),
+      n("die Sonnenbrille", "sunglasses", "🕶️", "die Sonnenbrillen"),
+      n("der Gürtel", "belt", "🪢", "die Gürtel"),
+      n("die Armbanduhr", "watch", "⌚", "die Armbanduhren"),
+      n("die Tasche", "bag", "👜", "die Taschen"),
+      n("der Rucksack", "backpack", "🎒", "die Rucksäcke"),
+    ],
+  },
 ];
 
 export const PLACES: Noun[] = [
