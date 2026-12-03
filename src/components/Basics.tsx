@@ -9,7 +9,7 @@ import {
   DAYS,
   DIRECTIONS,
   FOOD,
-  HOME,
+  ROOMS,
   JOBS,
   MONTHS,
   NUMBERS,
@@ -64,6 +64,38 @@ function NounGrid({ items }: { items: Noun[] }) {
         </button>
       ))}
     </div>
+  );
+}
+
+/** Die Wohnung room by room: one tab per room, the room's words below. */
+function Rooms() {
+  const { t } = useT();
+  const [roomId, setRoomId] = useState(ROOMS[0].id);
+  const room = ROOMS.find((r) => r.id === roomId) ?? ROOMS[0];
+  return (
+    <>
+      <div className="chips room-tabs" role="tablist">
+        {ROOMS.map((r) => (
+          <button
+            key={r.id}
+            role="tab"
+            aria-selected={r.id === room.id}
+            className={`chip ${r.id === room.id ? "on" : ""}`}
+            onClick={() => {
+              setRoomId(r.id);
+              speak(r.de);
+            }}
+            title={r.en}
+          >
+            {r.emoji} {r.de.split(" ").slice(1).join(" ")}
+          </button>
+        ))}
+      </div>
+      <p className="mt" style={{ marginBottom: 12 }}>
+        <DeWord text={room.de} /> <span className="muted small">· {room.en} · {t("bas.roomWords", { n: room.items.length })}</span>
+      </p>
+      <NounGrid items={room.items} />
+    </>
   );
 }
 
@@ -365,7 +397,7 @@ export default function Basics() {
 
       <section id="wohnung" className="card">
         <h2>{t("bas.home")}</h2>
-        <NounGrid items={HOME} />
+        <Rooms />
       </section>
 
       <section id="essen" className="card">

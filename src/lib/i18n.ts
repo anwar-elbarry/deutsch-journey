@@ -100,6 +100,7 @@ const M = {
   "bas.days": { de: "Tage, Monate, Jahreszeiten", en: "Days, months, seasons" },
   "bas.allDer": { de: "Alle Tage, Monate und Jahreszeiten sind der.", en: "All days, months and seasons are der." },
   "bas.home": { de: "Wohnung & Möbel", en: "Home & furniture" },
+  "bas.roomWords": { de: "{n} {n|Wort|Wörter}", en: "{n} {n|word|words}" },
   "bas.food": { de: "Essen & Trinken", en: "Food & drink" },
   "bas.body": { de: "Körperteile", en: "Body parts" },
   "bas.bodyFront": { de: "Vorne", en: "Front" },
